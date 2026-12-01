@@ -20,6 +20,7 @@ import { RoutelyIcon } from "./icons";
 export { PageContainer, RoutelyButton, RoutelySurface, RoutelyTextField } from "./primitives";
 export { RoutelyIcon, type RoutelyIconName, type RoutelyIconProps } from "./icons";
 export { AppHeader, RoutelyBrand, RoutelyLogo, type AppHeaderProps } from "./brand";
+export { AuthCornerArtwork, AuthHeading, LoginArtwork } from "./auth-visual";
 export { RoleSelectionItem, SelectionIndicator, type RoleSelectionItemProps } from "./selection";
 export { useRoutelyFonts } from "./fonts";
 export { LoginScreen, type LoginCountry, type LoginScreenProps } from "./login";
@@ -159,7 +160,7 @@ export function AppShell({
             }}
           >
             {isLoading
-              ? "Loading your preview."
+              ? "Loading your account."
               : isError
                 ? "Restart the app to try again."
                 : description}
@@ -547,7 +548,7 @@ export function RiderWelcomeScreen({
               <Text
                 style={{
                   ...textStyle("regular"),
-                  color: colors.muted,
+                  color: designTokens.textRoles.secondary,
                   fontSize: typography.sizes.body,
                   lineHeight: typography.lineHeights.body,
                   marginTop: spacing.xs,
@@ -600,7 +601,7 @@ export function RiderWelcomeScreen({
                 <Text
                   style={{
                     ...textStyle("medium"),
-                    color: colors.muted,
+                    color: designTokens.textRoles.secondary,
                     fontSize: typography.sizes.label,
                   }}
                 >
@@ -621,7 +622,7 @@ export function RiderWelcomeScreen({
                 <Text
                   style={{
                     ...textStyle("medium"),
-                    color: colors.muted,
+                    color: designTokens.textRoles.secondary,
                     fontSize: typography.sizes.label,
                   }}
                 >
@@ -686,7 +687,7 @@ export function RiderDestinationScreen({
           <Text
             style={{
               ...textStyle("regular"),
-              color: colors.muted,
+              color: designTokens.textRoles.secondary,
               fontSize: typography.sizes.body,
               lineHeight: typography.lineHeights.body,
               marginTop: spacing.sm,
@@ -697,7 +698,7 @@ export function RiderDestinationScreen({
           <Text
             style={{
               ...textStyle("medium"),
-              color: colors.muted,
+              color: designTokens.textRoles.secondary,
               fontSize: typography.sizes.label,
               marginTop: spacing.xl,
             }}

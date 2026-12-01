@@ -1,6 +1,96 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { PasswordAuthError, signInWithPassword } = require("../dist/index.js");
+const {
+  PasswordAuthError,
+  getRoutelyAuthConfigurationStatus,
+  normalizePhoneNumber,
+  signInWithPassword,
+  validateSignupDetails,
+} = require("../dist/index.js");
+
+test("Supabase client configuration accepts public URLs and rejects missing or malformed values", () => {
+  assert.equal(getRoutelyAuthConfigurationStatus(undefined, "public-key"), "missing");
+  assert.equal(getRoutelyAuthConfigurationStatus("https://project.supabase.co", ""), "missing");
+  assert.equal(
+    getRoutelyAuthConfigurationStatus("https://project.supabase.co", "public-key"),
+    "configured",
+  );
+  assert.equal(
+    getRoutelyAuthConfigurationStatus("http://localhost:54321", "public-key"),
+    "configured",
+  );
+  assert.equal(
+    getRoutelyAuthConfigurationStatus("http://127.0.0.1:54321", "public-key"),
+    "configured",
+  );
+  assert.equal(
+    getRoutelyAuthConfigurationStatus("not-a-url", "public-key"),
+    "invalid_url",
+  );
+  assert.equal(
+    getRoutelyAuthConfigurationStatus("ftp://project.supabase.co", "public-key"),
+    "invalid_url",
+  );
+  assert.equal(
+    getRoutelyAuthConfigurationStatus("http://project.supabase.co", "public-key"),
+    "invalid_url",
+  );
+});
+
+test("signup validates and normalizes shared identity details", () => {
+  assert.deepEqual(
+    validateSignupDetails({
+      username: " rider ",
+      firstName: " Ada ",
+      surname: " Obi ",
+      email: " ada@example.com ",
+      phone: "08012345678",
+    }),
+    {
+      valid: true,
+      details: {
+        username: "rider",
+        firstName: "Ada",
+        surname: "Obi",
+        email: "ada@example.com",
+        phone: "+2348012345678",
+      },
+    },
+  );
+  const international = validateSignupDetails({
+    username: "rider",
+    firstName: "Ada",
+    surname: "Obi",
+    email: "ada@example.com",
+    phone: "+442079460000",
+  });
+  assert.equal(international.valid && international.details.phone, "+442079460000");
+});
+
+test("signup reports invalid fields without returning identity details", () => {
+  const result = validateSignupDetails({
+    username: " ",
+    firstName: "",
+    surname: " ",
+    email: "not-an-email",
+    phone: "invalid",
+  });
+  assert.equal(result.valid, false);
+  assert.deepEqual(Object.keys(result.errors).sort(), [
+    "email",
+    "firstName",
+    "phone",
+    "surname",
+    "username",
+  ]);
+  assert.equal("details" in result, false);
+});
+
+test("login normalizes Nigerian local and international numbers", () => {
+  assert.equal(normalizePhoneNumber("08012345678", "NG"), "+2348012345678");
+  assert.equal(normalizePhoneNumber("+442079460000", "NG"), "+442079460000");
+  assert.equal(normalizePhoneNumber("not-a-phone", "NG"), null);
+});
 
 function client(response) {
   return { auth: { signInWithPassword: async () => response } };

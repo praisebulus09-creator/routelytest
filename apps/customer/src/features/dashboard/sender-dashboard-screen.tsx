@@ -97,8 +97,10 @@ function UnavailableAction({
 
 export function SenderDashboardScreen({
   onPreviewUnavailable,
+  onOpenSendPackage,
 }: {
   onPreviewUnavailable?: () => void;
+  onOpenSendPackage?: () => void;
 } = {}): ReactElement {
   const router = useRouter();
   const { mode } = useAppearance();
@@ -114,6 +116,7 @@ export function SenderDashboardScreen({
   }
 
   function openPreviewRoute(path: "/send-package" | "/tracking-order") {
+    if (path === "/send-package" && onOpenSendPackage) return onOpenSendPackage();
     if (onPreviewUnavailable) return onPreviewUnavailable();
     router.push(path);
   }
@@ -327,11 +330,13 @@ export function SenderDashboardScreen({
                 }}
                 style={styles.navItem}
               >
-                <RoutelyIcon
-                  color={selected ? colors.forest : colors.muted}
-                  name={item.icon}
-                  size={componentSizes.iconLarge}
-                />
+                <View style={[styles.navIcon, selected && { backgroundColor: accent.primary }]}>
+                  <RoutelyIcon
+                    color={selected ? accent.onPrimary : designTokens.textRoles.secondary}
+                    name={item.icon}
+                    size={componentSizes.iconLarge}
+                  />
+                </View>
                 <Text style={[styles.navText, selected && styles.navSelected]}>{item.label}</Text>
               </Pressable>
             );
@@ -513,7 +518,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeights.footnote,
   },
   activityDescription: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,
@@ -577,8 +582,15 @@ const styles = StyleSheet.create({
     minHeight: componentSizes.touchTarget,
     minWidth: componentSizes.touchTarget,
   },
+  navIcon: {
+    alignItems: "center",
+    borderRadius: radius.pill,
+    height: spacing.xl,
+    justifyContent: "center",
+    width: spacing.xl,
+  },
   navText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.caption,
     textAlign: "center",

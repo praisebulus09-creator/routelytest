@@ -6,7 +6,7 @@ import { designTokens, getFontFamily } from "@routely/design-tokens";
 import { RoutelyButton } from "@routely/ui-mobile";
 import { PhoneEntryScreen } from "../../src/features/auth/phone-entry-screen";
 import { AuthInlineMessage, AuthScreenFrame } from "../../src/features/auth/auth-screen-frame";
-import { isAuthPreviewEnabled, isPhoneAuthConfigured, supabase } from "../../src/auth/client";
+import { isPhoneAuthConfigured, supabase } from "../../src/auth/client";
 import { setPendingPhone } from "../../src/auth/pending-phone";
 
 const { colors, spacing, typography } = designTokens;
@@ -65,14 +65,6 @@ export default function RiderPhoneEntryRoute() {
     router.push("/auth/verify");
   }
 
-  function openPreview(phone: string): void {
-    if (!isAuthPreviewEnabled || isPhoneAuthConfigured) {
-      return;
-    }
-    setPendingPhone(phone);
-    router.push({ pathname: "/auth/verify", params: { preview: "true" } });
-  }
-
   if (restoringSession) {
     return (
       <AuthScreenFrame
@@ -98,7 +90,7 @@ export default function RiderPhoneEntryRoute() {
         </View>
         <Text
           style={{
-            color: colors.muted,
+            color: designTokens.textRoles.secondary,
             fontFamily: getFontFamily("regular"),
             fontSize: typography.sizes.label,
             marginTop: spacing.md,
@@ -115,10 +107,8 @@ export default function RiderPhoneEntryRoute() {
     <PhoneEntryScreen
       configured={isPhoneAuthConfigured}
       onBack={goBack}
-      onPreviewBikePreferences={() => router.push("/bike-preferences")}
-      onPreviewOtp={openPreview}
+      onLogin={() => router.replace("/login")}
       onRequestOtp={sendOtp}
-      previewEnabled={isAuthPreviewEnabled}
     />
   );
 }

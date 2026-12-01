@@ -1,24 +1,8 @@
 import type { RoutelyIconName } from "@routely/ui-mobile";
-import { Platform } from "react-native";
 
 export const publicExperiences = ["customer", "rider", "owner", "agent"] as const;
 
 export type PublicExperience = (typeof publicExperiences)[number];
-
-export const isDashboardPreviewAvailable = __DEV__ && Platform.OS === "web";
-
-export function openDashboardPreview(experience: PublicExperience): void {
-  if (!isDashboardPreviewAvailable) {
-    throw new Error("Dashboard previews are only available in development on the web.");
-  }
-  const ports: Record<PublicExperience, number> = {
-    customer: 8081,
-    rider: 8082,
-    owner: 8083,
-    agent: 8084,
-  };
-  window.location.assign(`http://localhost:${ports[experience]}/dashboard`);
-}
 
 export interface ExperienceDetails {
   label: string;
@@ -144,29 +128,3 @@ export const introductorySteps: Record<PublicExperience, readonly IntroductorySt
 export function isPublicExperience(value: unknown): value is PublicExperience {
   return typeof value === "string" && publicExperiences.some((experience) => experience === value);
 }
-
-export interface ExperienceAppTarget {
-  schemeUrl: string;
-  webUrl: string | null;
-}
-
-export const experienceAppTargets: Record<PublicExperience, ExperienceAppTarget> = {
-  customer: {
-    schemeUrl: "routely-customer:///",
-    webUrl: process.env.EXPO_PUBLIC_CUSTOMER_APP_URL || (__DEV__ ? "http://localhost:8081" : null),
-  },
-  rider: {
-    schemeUrl: "routely-rider:///auth/phone",
-    webUrl:
-      process.env.EXPO_PUBLIC_RIDER_APP_URL ||
-      (__DEV__ ? "http://localhost:8082/auth/phone" : null),
-  },
-  owner: {
-    schemeUrl: "routely-owner:///",
-    webUrl: process.env.EXPO_PUBLIC_OWNER_APP_URL || (__DEV__ ? "http://localhost:8083" : null),
-  },
-  agent: {
-    schemeUrl: "routely-agent:///",
-    webUrl: process.env.EXPO_PUBLIC_AGENT_APP_URL || (__DEV__ ? "http://localhost:8084" : null),
-  },
-};

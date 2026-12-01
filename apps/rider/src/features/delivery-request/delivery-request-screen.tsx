@@ -3,6 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { designTokens, getFontFamily } from "@routely/design-tokens";
 import { PageContainer, RoutelyButton, RoutelyIcon, useAppearance } from "@routely/ui-mobile";
+import { RouteIllustration } from "../active-delivery/route-illustration";
 import type { DeliveryRequestPreview } from "./request-preview";
 
 const { colors, componentSizes, radius, shadows, spacing, typography } = designTokens;
@@ -10,11 +11,17 @@ const { colors, componentSizes, radius, shadows, spacing, typography } = designT
 export function DeliveryRequestScreen({
   onBack,
   onViewMoreRequests,
+  onAccept,
+  hasOtherDelivery = false,
+  resuming = false,
   request,
 }: {
   onBack: () => void;
   onViewMoreRequests: () => void;
   request: DeliveryRequestPreview;
+  onAccept?: () => void;
+  hasOtherDelivery?: boolean;
+  resuming?: boolean;
 }): ReactElement {
   const { mode } = useAppearance();
   const accent = designTokens.appearance[mode];
@@ -52,10 +59,22 @@ export function DeliveryRequestScreen({
               Delivery request
             </Text>
           </View>
+          {onAccept ? (
+            <Text
+              style={{
+                color: colors.forest,
+                fontFamily: getFontFamily("medium"),
+                fontSize: typography.sizes.caption,
+                marginTop: spacing.sm,
+              }}
+            >
+              Demo • No real assignment or earnings.
+            </Text>
+          ) : null}
 
           <View
             style={{
-              backgroundColor: colors.container,
+              backgroundColor: accent.primary,
               borderRadius: radius.panel,
               marginTop: spacing.lg,
               overflow: "hidden",
@@ -63,21 +82,9 @@ export function DeliveryRequestScreen({
             }}
           >
             <View
-              pointerEvents="none"
-              style={{
-                backgroundColor: colors.lime,
-                bottom: 0,
-                left: 0,
-                opacity: 0.18,
-                position: "absolute",
-                right: 0,
-                top: 0,
-              }}
-            />
-            <View
               style={{
                 alignSelf: "flex-start",
-                backgroundColor: colors.lime,
+                backgroundColor: accent.onPrimary,
                 borderRadius: radius.pill,
                 paddingHorizontal: spacing.sm,
                 paddingVertical: spacing.xs,
@@ -85,7 +92,7 @@ export function DeliveryRequestScreen({
             >
               <Text
                 style={{
-                  color: colors.charcoal,
+                  color: accent.primary,
                   fontFamily: getFontFamily("medium"),
                   fontSize: typography.sizes.caption,
                 }}
@@ -105,7 +112,7 @@ export function DeliveryRequestScreen({
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
-                    color: colors.charcoal,
+                    color: accent.onPrimary,
                     fontFamily: getFontFamily("regular"),
                     fontSize: typography.sizes.label,
                   }}
@@ -114,7 +121,7 @@ export function DeliveryRequestScreen({
                 </Text>
                 <Text
                   style={{
-                    color: colors.charcoal,
+                    color: accent.onPrimary,
                     fontFamily: getFontFamily("bold"),
                     fontSize: typography.sizes.heading,
                     lineHeight: typography.lineHeights.heading,
@@ -126,18 +133,14 @@ export function DeliveryRequestScreen({
               <View
                 style={{
                   alignItems: "center",
-                  backgroundColor: accent.primary,
+                  backgroundColor: accent.onPrimary,
                   borderRadius: radius.xl,
                   height: 56,
                   justifyContent: "center",
                   width: 56,
                 }}
               >
-                <RoutelyIcon
-                  color={accent.onPrimary}
-                  name="wallet"
-                  size={componentSizes.iconLarge}
-                />
+                <RoutelyIcon color={accent.primary} name="wallet" size={componentSizes.iconLarge} />
               </View>
             </View>
           </View>
@@ -270,6 +273,46 @@ export function DeliveryRequestScreen({
               </View>
             ))}
           </View>
+
+          <View style={{ marginTop: spacing.lg }}>
+            <RouteIllustration stage="to-pickup" />
+            <View
+              style={{
+                alignItems: "center",
+                backgroundColor: colors.white,
+                borderRadius: radius.pill,
+                flexDirection: "row",
+                gap: spacing.xs,
+                left: spacing.md,
+                paddingHorizontal: spacing.sm,
+                paddingVertical: spacing.xs,
+                position: "absolute",
+                top: spacing.md,
+              }}
+            >
+              <RoutelyIcon color={colors.forest} name="mapPin" size={componentSizes.iconSmall} />
+              <Text
+                style={{
+                  color: colors.forest,
+                  fontFamily: getFontFamily("medium"),
+                  fontSize: typography.sizes.caption,
+                }}
+              >
+                Sample route
+              </Text>
+            </View>
+          </View>
+          <Text
+            style={{
+              color: colors.forest,
+              fontFamily: getFontFamily("regular"),
+              fontSize: typography.sizes.caption,
+              lineHeight: typography.lineHeights.footnote,
+              marginTop: spacing.sm,
+            }}
+          >
+            Rider to pickup to drop-off. Illustration only, not a live map or actual route.
+          </Text>
         </PageContainer>
       </ScrollView>
 
@@ -284,10 +327,24 @@ export function DeliveryRequestScreen({
       >
         <PageContainer maxWidth={720}>
           <RoutelyButton
-            accessibilityLabel="Accept delivery. Dispatch is not connected."
-            disabled
+            accessibilityLabel={
+              onAccept
+                ? resuming
+                  ? "Resume demo delivery"
+                  : "Accept demo delivery"
+                : "Accept delivery. Dispatch is not connected."
+            }
+            disabled={!onAccept || hasOtherDelivery}
+            disabledAppearance="accent"
             fullWidth
-            label="Accept Delivery"
+            label={
+              onAccept
+                ? resuming
+                  ? "Resume delivery"
+                  : "Accept delivery"
+                : "Accept Delivery (unavailable)"
+            }
+            onPress={onAccept}
             trailingIcon="arrowRight"
           />
           <RoutelyButton
@@ -298,18 +355,22 @@ export function DeliveryRequestScreen({
             trailingIcon="arrowRight"
             variant="secondary"
           />
-          <Text
-            style={{
-              color: colors.forest,
-              fontFamily: getFontFamily("regular"),
-              fontSize: typography.sizes.caption,
-              lineHeight: typography.lineHeights.footnote,
-              marginTop: spacing.xs,
-              textAlign: "center",
-            }}
-          >
-            Delivery acceptance is not available yet.
-          </Text>
+          {!onAccept || hasOtherDelivery ? (
+            <Text
+              style={{
+                color: colors.forest,
+                fontFamily: getFontFamily("regular"),
+                fontSize: typography.sizes.caption,
+                lineHeight: typography.lineHeights.footnote,
+                marginTop: spacing.xs,
+                textAlign: "center",
+              }}
+            >
+              {hasOtherDelivery
+                ? "Finish the current demo delivery first."
+                : "Delivery acceptance is not available yet."}
+            </Text>
+          ) : null}
         </PageContainer>
       </SafeAreaView>
     </View>

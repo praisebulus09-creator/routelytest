@@ -8,6 +8,13 @@
     "build": "tsc -p tsconfig.json",
     "lint": "eslint src",
     "typecheck": "tsc --noEmit",
+    "test": "pnpm build && node --test tests",
     "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\""
+  },
+  "dependencies": {
+    "@routely/database": "workspace:*",
+    "@routely/types": "workspace:*",
+    "@routely/validation": "workspace:*",
+    "@supabase/supabase-js": "^2.119.2"
   }
 }

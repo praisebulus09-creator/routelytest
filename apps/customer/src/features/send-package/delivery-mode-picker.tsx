@@ -23,9 +23,7 @@ export function DeliveryModePicker({
         <Text accessibilityRole="header" style={styles.title}>
           Your delivery,{"\n"}your way.
         </Text>
-        <Text style={styles.subtitle}>
-          Choose an example journey. Booking and rider assignment are not connected yet.
-        </Text>
+        <Text style={styles.subtitle}>Choose how you would like to send.</Text>
       </View>
 
       <Pressable
@@ -95,13 +93,6 @@ export function DeliveryModePicker({
         </View>
         <Text style={[styles.cardFooter, styles.customFooter]}>YOUR OFFER / YOUR CHOICE</Text>
       </Pressable>
-
-      <View style={styles.notice}>
-        <RoutelyIcon color={colors.forest} name="shield" size={componentSizes.icon} />
-        <Text style={styles.noticeText}>
-          Example journey only. Booking, prices and rider assignment are not connected.
-        </Text>
-      </View>
     </View>
   );
 }
@@ -122,7 +113,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeights.heading,
   },
   subtitle: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.label,
     lineHeight: typography.lineHeights.supporting,
@@ -194,21 +185,6 @@ const styles = StyleSheet.create({
     letterSpacing: typography.letterSpacing.brand,
   },
   customTitle: { color: colors.charcoal },
-  customDescription: { color: colors.muted },
+  customDescription: { color: designTokens.textRoles.secondary },
   customFooter: { color: colors.forest },
-  notice: {
-    alignItems: "flex-start",
-    backgroundColor: colors.container,
-    borderRadius: radius.lg,
-    flexDirection: "row",
-    gap: spacing.sm,
-    padding: spacing.md,
-  },
-  noticeText: {
-    color: colors.forest,
-    flex: 1,
-    fontFamily: getFontFamily("regular"),
-    fontSize: typography.sizes.caption,
-    lineHeight: typography.lineHeights.footnote,
-  },
 });

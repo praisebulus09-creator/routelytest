@@ -219,7 +219,7 @@ const styles = StyleSheet.create({
     width: componentSizes.buttonHeight,
   },
   caption: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
   },
@@ -229,7 +229,7 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.label,
   },
   notice: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     marginTop: spacing.sm,
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.numeric,
   },
   metricLabel: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.caption,
@@ -362,7 +362,7 @@ const styles = StyleSheet.create({
     minHeight: componentSizes.touchTarget,
   },
   navText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.caption,
   },

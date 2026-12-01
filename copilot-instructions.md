@@ -56,12 +56,11 @@ Organize the project using this structure:
 
 routely/
   apps/
-    customer/
-    rider/
-    owner/
-    agent/
+    entry/ (single mobile app for Customer, Rider, Owner, and Agent journeys)
     admin/
     partner/
+    # customer/, rider/, owner/, and agent/ directories are legacy previews/source,
+    # not separate production mobile applications
 
   packages/
     design-tokens/
@@ -107,12 +106,12 @@ routely/
 
 Application responsibilities:
 
-- customer: customer delivery experience and merchant business mode.
-- rider: rider onboarding, availability, offers, deliveries and earnings.
-- owner: motorcycle registration, fleet, rider assignments and financial obligations.
-- agent: assigned rider and owner onboarding and field operations.
+- entry: Customer, Rider, Motorcycle Owner, and Agent journeys in one mobile application; merchant
+  capabilities remain within authorized Customer business accounts.
 - admin: central operations, approvals, dispatch oversight and platform administration.
 - partner: logistics partner and fleet partner workflows.
+- Existing customer, rider, owner, and agent workspaces are development/source previews, not
+  separate production app targets.
 
 Do not create a separate merchant application initially. Merchant capabilities should be supported through authorized merchant business accounts in the customer application.
 

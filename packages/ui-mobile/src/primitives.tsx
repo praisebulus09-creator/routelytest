@@ -1,4 +1,4 @@
-import type { PropsWithChildren, ReactElement } from "react";
+import { useState, type PropsWithChildren, type ReactElement } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -9,6 +9,7 @@ import {
   type PressableProps,
   type StyleProp,
   type TextInputProps,
+  type TextStyle,
   type ViewStyle,
 } from "react-native";
 import { designTokens, getFontFamily } from "@routely/design-tokens";
@@ -19,10 +20,11 @@ const { colors, componentSizes, radius, spacing, typography } = designTokens;
 
 export interface RoutelyButtonProps extends Omit<PressableProps, "children" | "style"> {
   label: string;
-  variant?: "primary" | "secondary" | "quiet" | "destructive" | "lime";
+  variant?: "primary" | "secondary" | "quiet" | "destructive" | "lime" | "forest";
   trailingIcon?: RoutelyIconName;
   fullWidth?: boolean;
   loading?: boolean;
+  disabledAppearance?: "neutral" | "accent";
   style?: StyleProp<ViewStyle>;
 }
 
@@ -33,28 +35,59 @@ export function RoutelyButton({
   fullWidth = false,
   loading = false,
   disabled = false,
+  disabledAppearance = "neutral",
   style,
+  onBlur,
+  onFocus,
   ...pressableProps
 }: RoutelyButtonProps): ReactElement {
+  const [focused, setFocused] = useState(false);
   const { mode } = useAppearance();
   const appearance = designTokens.appearance[mode];
   const isDisabled = Boolean(disabled || loading);
+  const useDisabledAccent = disabled && !loading && disabledAppearance === "accent";
+  const isDisabledSecondary = disabled && !loading && !useDisabledAccent && variant === "secondary";
   const isPrimary = variant === "primary";
   const backgroundColor =
-    variant === "primary"
-      ? appearance.primary
-      : variant === "lime"
-        ? colors.lime
-        : variant === "secondary"
-          ? colors.container
-          : "transparent";
-  const foregroundColor = isPrimary
-    ? appearance.onPrimary
-    : variant === "lime"
-      ? colors.charcoal
-      : colors.forest;
-  const buttonColor = variant === "destructive" ? colors.error : backgroundColor;
-  const buttonForeground = variant === "destructive" ? colors.white : foregroundColor;
+    variant === "forest"
+      ? colors.forest
+      : variant === "primary"
+        ? appearance.primary
+        : variant === "lime"
+          ? colors.lime
+          : variant === "secondary"
+            ? colors.container
+            : "transparent";
+  const foregroundColor =
+    variant === "forest"
+      ? colors.white
+      : isPrimary
+        ? appearance.onPrimary
+        : variant === "lime"
+          ? colors.charcoal
+          : colors.forest;
+  const buttonColor =
+    disabled && !loading
+      ? useDisabledAccent
+        ? variant === "forest"
+          ? colors.forest
+          : appearance.primary
+        : isDisabledSecondary
+          ? colors.white
+          : colors.container
+      : variant === "destructive"
+        ? colors.error
+        : backgroundColor;
+  const buttonForeground =
+    disabled && !loading
+      ? useDisabledAccent
+        ? variant === "forest"
+          ? colors.white
+          : appearance.onPrimary
+        : designTokens.textRoles.secondary
+      : variant === "destructive"
+        ? colors.white
+        : foregroundColor;
 
   return (
     <Pressable
@@ -62,30 +95,56 @@ export function RoutelyButton({
       accessibilityState={{ busy: loading, disabled: isDisabled }}
       disabled={isDisabled}
       {...pressableProps}
+      onBlur={(event) => {
+        setFocused(false);
+        onBlur?.(event);
+      }}
+      onFocus={(event) => {
+        setFocused(true);
+        onFocus?.(event);
+      }}
       style={({ pressed }) => [
         {
           alignItems: "center",
           alignSelf: fullWidth ? "stretch" : "flex-start",
           backgroundColor: buttonColor,
-          borderColor: variant === "secondary" ? colors.border : buttonColor,
+          borderColor:
+            disabled && !loading
+              ? useDisabledAccent
+                ? appearance.onPrimary
+                : isDisabledSecondary
+                  ? designTokens.textRoles.secondary
+                  : colors.muted
+              : variant === "secondary"
+                ? colors.border
+                : buttonColor,
+          borderStyle: disabled && !loading ? "dashed" : "solid",
           borderRadius:
-            variant === "primary" || variant === "destructive" || variant === "lime"
+            variant === "primary" ||
+            variant === "destructive" ||
+            variant === "lime" ||
+            variant === "forest"
               ? radius.pill
               : variant === "secondary"
                 ? radius.secondary
                 : radius.md,
-          borderWidth: variant === "secondary" ? componentSizes.borderWidth : 0,
+          borderWidth:
+            variant === "secondary" || (disabled && !loading) ? componentSizes.borderWidth : 0,
           minHeight: componentSizes.buttonHeight,
           justifyContent: "center",
           minWidth: componentSizes.touchTarget,
-          opacity: isDisabled ? 0.52 : pressed ? 0.88 : 1,
+          opacity: pressed && !isDisabled ? 0.88 : 1,
           paddingHorizontal: spacing.lg,
+          paddingVertical: spacing.sm,
           transform: [{ scale: pressed && !isDisabled ? 0.99 : 1 }],
         },
         style,
+        focused && !isDisabled
+          ? { borderColor: buttonForeground, borderStyle: "solid", borderWidth: 2 }
+          : null,
       ]}
     >
-      <View style={{ alignItems: "center", flexDirection: "row", gap: spacing.sm }}>
+      <View style={{ alignItems: "center", flexDirection: "row", flexShrink: 1, gap: spacing.sm }}>
         {loading ? <ActivityIndicator color={buttonForeground} size="small" /> : null}
         <Text
           style={{
@@ -93,6 +152,8 @@ export function RoutelyButton({
             fontFamily: getFontFamily("semibold"),
             fontSize: typography.sizes.button,
             fontWeight: typography.weights.semibold,
+            flexShrink: 1,
+            lineHeight: typography.lineHeights.button,
           }}
         >
           {label}
@@ -101,7 +162,7 @@ export function RoutelyButton({
           <RoutelyIcon
             color={buttonForeground}
             name={trailingIcon}
-            size={componentSizes.iconSmall}
+            size={fullWidth ? componentSizes.icon : componentSizes.iconSmall}
           />
         ) : null}
       </View>
@@ -140,11 +201,13 @@ export function RoutelySurface({
 export interface RoutelyTextFieldProps extends TextInputProps {
   label: string;
   error?: string;
+  labelStyle?: StyleProp<TextStyle>;
 }
 
 export function RoutelyTextField({
   label,
   error,
+  labelStyle,
   style,
   accessibilityHint,
   ...inputProps
@@ -152,21 +215,24 @@ export function RoutelyTextField({
   const borderColor = error ? colors.error : colors.border;
 
   return (
-    <View style={{ gap: spacing.xs }}>
+    <View style={{ gap: spacing.sm }}>
       <Text
-        style={{
-          color: colors.charcoal,
-          fontFamily: getFontFamily("medium"),
-          fontSize: typography.sizes.label,
-          fontWeight: typography.weights.medium,
-        }}
+        style={[
+          {
+            color: colors.charcoal,
+            fontFamily: getFontFamily("medium"),
+            fontSize: typography.sizes.label,
+            fontWeight: typography.weights.medium,
+          },
+          labelStyle,
+        ]}
       >
         {label}
       </Text>
       <TextInput
         accessibilityHint={error ?? accessibilityHint}
         accessibilityLabel={label}
-        placeholderTextColor={colors.muted}
+        placeholderTextColor={`${colors.charcoal}A6`}
         {...inputProps}
         style={[
           {
@@ -174,9 +240,9 @@ export function RoutelyTextField({
             borderColor,
             borderRadius: radius.input,
             borderWidth: componentSizes.borderWidth,
-            color: colors.charcoal,
+            color: colors.forest,
             fontFamily: getFontFamily("regular"),
-            fontSize: typography.sizes.body,
+            fontSize: typography.sizes.label,
             minHeight: componentSizes.buttonHeight,
             paddingHorizontal: spacing.md,
           },
@@ -190,6 +256,7 @@ export function RoutelyTextField({
             color: colors.error,
             fontFamily: getFontFamily("regular"),
             fontSize: typography.sizes.label,
+            lineHeight: typography.lineHeights.footnote,
           }}
         >
           {error}

@@ -15,6 +15,9 @@ const brandColors = {
 
 export const designTokens = {
   colors: brandColors,
+  textRoles: {
+    secondary: brandColors.forest,
+  },
   appearance: {
     lime: { primary: brandColors.lime, onPrimary: brandColors.charcoal },
     emerald: { primary: brandColors.forest, onPrimary: brandColors.white },

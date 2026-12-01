@@ -453,7 +453,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   intro: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,
@@ -466,7 +466,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeights.supporting,
   },
   caption: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,
   },
-  upcomingLabel: { color: colors.muted },
+  upcomingLabel: { color: designTokens.textRoles.secondary },
   timelinePill: {
     backgroundColor: colors.container,
     borderRadius: radius.pill,
@@ -679,7 +679,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   timelinePillText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.caption,
   },
@@ -748,7 +748,7 @@ const styles = StyleSheet.create({
     minHeight: componentSizes.buttonHeight,
   },
   contactText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("semibold"),
     fontSize: typography.sizes.label,
   },

@@ -6,6 +6,7 @@ import {
   useRoutelyFonts,
   WebBaseStyles,
 } from "@routely/ui-mobile";
+import { DeliveryPreviewProvider } from "../src/features/delivery-journey/delivery-preview";
 
 function CustomerNavigation() {
   const pathname = usePathname();
@@ -47,7 +48,9 @@ export default function RootLayout() {
     <>
       <WebBaseStyles />
       <AppearanceProvider appName="customer">
-        <CustomerNavigation />
+        <DeliveryPreviewProvider>
+          <CustomerNavigation />
+        </DeliveryPreviewProvider>
       </AppearanceProvider>
     </>
   );

@@ -76,7 +76,7 @@ export function RoleWelcomeScreen({
           </Text>
           <Text
             style={{
-              color: colors.muted,
+              color: designTokens.textRoles.secondary,
               fontFamily: getFontFamily("regular"),
               fontSize: typography.sizes.body,
               lineHeight: typography.lineHeights.body,

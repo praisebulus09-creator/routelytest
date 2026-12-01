@@ -1,5 +1,7 @@
 import { createClient, type SupabaseClient, type SupportedStorage } from "@supabase/supabase-js";
 import { parsePhoneNumberFromString, type CountryCode, type PhoneNumber } from "libphonenumber-js";
+export { AuthSessionController } from "./session-controller.js";
+export type { AuthSessionGateway, AuthSessionState } from "./session-controller.js";
 
 export type PhoneAuthErrorKind =
   | "invalid_phone"
@@ -22,6 +24,10 @@ export class PasswordAuthError extends Error {
   }
 }
 
+function isValidEmail(email: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
 export async function signInWithPassword(
   client: SupabaseClient,
   identity: { phone: string } | { email: string },
@@ -33,7 +39,7 @@ export async function signInWithPassword(
   if ("phone" in identity && !parseValidE164PhoneNumber(identity.phone)) {
     throw new PasswordAuthError("invalid_input", "Enter a valid phone number.");
   }
-  if ("email" in identity && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity.email)) {
+  if ("email" in identity && !isValidEmail(identity.email)) {
     throw new PasswordAuthError("invalid_input", "Enter a valid email address.");
   }
 
@@ -93,6 +99,35 @@ export interface PhoneCountry {
   callingCode: string;
 }
 
+export type RoutelyAuthConfigurationStatus = "configured" | "missing" | "invalid_url";
+
+export function getRoutelyAuthConfigurationStatus(
+  url: string | undefined,
+  anonKey: string | undefined,
+): RoutelyAuthConfigurationStatus {
+  const normalizedUrl = url?.trim();
+  if (!normalizedUrl || !anonKey?.trim()) return "missing";
+
+  try {
+    const parsedUrl = new URL(normalizedUrl);
+    if (
+      (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") ||
+      !parsedUrl.hostname ||
+      parsedUrl.username ||
+      parsedUrl.password ||
+      (parsedUrl.protocol === "http:" &&
+        parsedUrl.hostname !== "localhost" &&
+        parsedUrl.hostname !== "127.0.0.1")
+    ) {
+      return "invalid_url";
+    }
+  } catch {
+    return "invalid_url";
+  }
+
+  return "configured";
+}
+
 export const phoneCountries: readonly PhoneCountry[] = [
   { country: "NG", name: "Nigeria", callingCode: "+234" },
   { country: "GH", name: "Ghana", callingCode: "+233" },
@@ -107,6 +142,41 @@ export function normalizePhoneNumber(
 ): string | null {
   const phone = parsePhoneNumberFromString(input.trim(), defaultCountry);
   return phone?.isValid() ? phone.number : null;
+}
+
+export interface SignupDetails {
+  username: string;
+  firstName: string;
+  surname: string;
+  email: string;
+  phone: string;
+}
+
+export type SignupDetailsResult =
+  | { valid: true; details: SignupDetails }
+  | { valid: false; errors: Partial<Record<keyof SignupDetails, string>> };
+
+export function validateSignupDetails(
+  input: SignupDetails,
+  country: CountryCode = "NG",
+): SignupDetailsResult {
+  const username = input.username.trim();
+  const firstName = input.firstName.trim();
+  const surname = input.surname.trim();
+  const email = input.email.trim();
+  const phone = normalizePhoneNumber(input.phone, country);
+  const errors: Partial<Record<keyof SignupDetails, string>> = {};
+
+  if (!username) errors.username = "Enter your username.";
+  if (!firstName) errors.firstName = "Enter your first name.";
+  if (!surname) errors.surname = "Enter your surname.";
+  if (!isValidEmail(email)) {
+    errors.email = "Enter a valid email address.";
+  }
+  if (!phone) errors.phone = "Enter a valid phone number.";
+
+  if (Object.keys(errors).length > 0 || !phone) return { valid: false, errors };
+  return { valid: true, details: { username, firstName, surname, email, phone } };
 }
 
 export function parseValidE164PhoneNumber(input: string): PhoneNumber | null {
@@ -132,14 +202,21 @@ export function createRoutelyAuthClient(
   anonKey: string,
   storage?: SupportedStorage,
 ): SupabaseClient {
-  if (!url.trim() || !anonKey.trim()) {
+  const configurationStatus = getRoutelyAuthConfigurationStatus(url, anonKey);
+  if (configurationStatus === "missing") {
     throw new PhoneAuthError(
       "not_configured",
       "Live phone verification is not configured. No SMS was sent.",
     );
   }
+  if (configurationStatus === "invalid_url") {
+    throw new PhoneAuthError(
+      "not_configured",
+      "The Supabase URL is invalid. Check the public client configuration.",
+    );
+  }
 
-  return createClient(url, anonKey, {
+  return createClient(url.trim(), anonKey.trim(), {
     auth: {
       autoRefreshToken: true,
       detectSessionInUrl: true,
@@ -206,6 +283,7 @@ export function getPhoneAuthErrorMessage(error: unknown): string {
   if (error instanceof PhoneAuthError) {
     return error.message;
   }
+
   if (
     error instanceof TypeError ||
     (error instanceof Error && /network|fetch/i.test(error.message))

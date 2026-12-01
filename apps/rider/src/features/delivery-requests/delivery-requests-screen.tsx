@@ -12,7 +12,15 @@ import { availableRequestPreviews } from "../delivery-request/request-preview";
 
 const { colors, componentSizes, radius, shadows, spacing, typography } = designTokens;
 
-export function DeliveryRequestsScreen(): ReactElement {
+export function DeliveryRequestsScreen({
+  onBack,
+  onOpenRequest,
+  demoEnabled = false,
+}: {
+  onBack?: () => void;
+  onOpenRequest?: (requestId: string) => void;
+  demoEnabled?: boolean;
+} = {}): ReactElement {
   const router = useRouter();
   const { mode } = useAppearance();
   const accent = designTokens.appearance[mode];
@@ -32,7 +40,13 @@ export function DeliveryRequestsScreen(): ReactElement {
             <Pressable
               accessibilityLabel="Go back"
               accessibilityRole="button"
-              onPress={() => (router.canGoBack() ? router.back() : router.replace("/dashboard"))}
+              onPress={() =>
+                onBack
+                  ? onBack()
+                  : router.canGoBack()
+                    ? router.back()
+                    : router.replace("/dashboard")
+              }
               style={{
                 alignItems: "center",
                 backgroundColor: colors.container,
@@ -353,7 +367,7 @@ export function DeliveryRequestsScreen(): ReactElement {
                           <View>
                             <Text
                               style={{
-                                color: colors.muted,
+                                color: designTokens.textRoles.secondary,
                                 fontFamily: getFontFamily("medium"),
                                 fontSize: typography.sizes.caption,
                               }}
@@ -374,7 +388,7 @@ export function DeliveryRequestsScreen(): ReactElement {
                           <View>
                             <Text
                               style={{
-                                color: colors.muted,
+                                color: designTokens.textRoles.secondary,
                                 fontFamily: getFontFamily("medium"),
                                 fontSize: typography.sizes.caption,
                               }}
@@ -444,7 +458,7 @@ export function DeliveryRequestsScreen(): ReactElement {
                             </View>
                             <Text
                               style={{
-                                color: colors.muted,
+                                color: designTokens.textRoles.secondary,
                                 fontFamily: getFontFamily("semibold"),
                                 fontSize: typography.sizes.caption,
                                 letterSpacing: typography.letterSpacing.brand,
@@ -470,10 +484,12 @@ export function DeliveryRequestsScreen(): ReactElement {
                     accessibilityLabel="View delivery request details"
                     accessibilityRole="button"
                     onPress={() =>
-                      router.push({
-                        pathname: "/delivery-request",
-                        params: { requestId: request.id },
-                      })
+                      onOpenRequest
+                        ? onOpenRequest(request.id)
+                        : router.push({
+                            pathname: "/delivery-request",
+                            params: { requestId: request.id },
+                          })
                     }
                     style={{
                       alignItems: "center",
@@ -536,7 +552,9 @@ export function DeliveryRequestsScreen(): ReactElement {
                 lineHeight: typography.lineHeights.supporting,
               }}
             >
-              Preview only. Requests are not live, and acceptance is unavailable.
+              {demoEnabled
+                ? "Demo requests • No real dispatch."
+                : "Preview only. Requests are not live, and acceptance is unavailable."}
             </Text>
           </View>
         </PageContainer>

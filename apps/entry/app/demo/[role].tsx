@@ -4,6 +4,7 @@ import { designTokens, getFontFamily } from "@routely/design-tokens";
 import { SenderDashboardScreen } from "../../../customer/src/features/dashboard/sender-dashboard-screen";
 import { DashboardScreen } from "../../../rider/src/features/dashboard/dashboard-screen";
 import { activeDeliveryPreview } from "../../../rider/src/features/active-delivery/active-delivery-preview";
+import { useRiderDeliveryDemo } from "../../../rider/src/features/active-delivery/rider-delivery-demo";
 import { OwnerDashboardScreen } from "../../../owner/src/features/dashboard/dashboard-screen";
 import { AgentDashboardScreen } from "../../../agent/src/features/dashboard/dashboard-screen";
 import { isDemoApk } from "../../src/features/first-launch/demo";
@@ -14,6 +15,7 @@ const { colors, spacing, typography } = designTokens;
 export default function DemoDashboardRoute() {
   const router = useRouter();
   const { role } = useLocalSearchParams<{ role: string }>();
+  const { delivery, clear } = useRiderDeliveryDemo();
 
   if (!isDemoApk || !isPublicExperience(role)) return <Redirect href="/" />;
 
@@ -21,7 +23,10 @@ export default function DemoDashboardRoute() {
     <View style={{ flex: 1 }}>
       <Pressable
         accessibilityRole="button"
-        onPress={() => router.replace("/select-experience")}
+        onPress={() => {
+          clear();
+          router.replace("/select-experience");
+        }}
         style={{ backgroundColor: colors.container, padding: spacing.sm }}
       >
         <Text
@@ -40,7 +45,13 @@ export default function DemoDashboardRoute() {
       {role === "agent" ? <AgentDashboardScreen /> : null}
       {role === "rider" ? (
         <DashboardScreen
-          currentDelivery={activeDeliveryPreview}
+          currentDelivery={
+            delivery
+              ? delivery.stage === "complete"
+                ? null
+                : delivery.request
+              : activeDeliveryPreview
+          }
           onOpenRequest={() => router.push("/delivery-request")}
           onOpenDeliveries={() => router.replace("/deliveries")}
           onOpenBikes={() => router.push("/bikes")}

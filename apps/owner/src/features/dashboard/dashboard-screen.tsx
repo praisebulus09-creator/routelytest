@@ -416,7 +416,7 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.label,
   },
   caption: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.caption,

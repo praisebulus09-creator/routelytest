@@ -4,7 +4,7 @@ import { Path, Svg } from "react-native-svg";
 import routelyPrimaryLogo from "@routely/brand-assets/routely-logo.png";
 import { designTokens, getFontFamily } from "@routely/design-tokens";
 
-const { colors, spacing, typography } = designTokens;
+const { spacing, typography } = designTokens;
 const logoAspectRatio = 1729 / 296;
 
 export interface RoutelyLogoProps {
@@ -62,7 +62,7 @@ function AppHeaderAction({ label, onPress, leading = false }: AppHeaderActionPro
           <Path
             d="m15 18-6-6 6-6M9 12h12"
             fill="none"
-            stroke={colors.muted}
+            stroke={designTokens.textRoles.secondary}
             strokeLinecap="round"
             strokeLinejoin="round"
             strokeWidth={2}
@@ -71,7 +71,7 @@ function AppHeaderAction({ label, onPress, leading = false }: AppHeaderActionPro
       ) : null}
       <Text
         style={{
-          color: leading ? colors.muted : colors.forest,
+          color: designTokens.textRoles.secondary,
           fontFamily: getFontFamily(leading ? "medium" : "semibold"),
           fontSize: typography.sizes.label,
           fontWeight: leading ? typography.weights.medium : typography.weights.semibold,

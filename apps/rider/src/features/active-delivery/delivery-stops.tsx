@@ -3,6 +3,7 @@ import { Pressable, Text, View } from "react-native";
 import { designTokens, getFontFamily } from "@routely/design-tokens";
 import { RoutelyIcon } from "@routely/ui-mobile";
 import { activeDeliveryPreview } from "./active-delivery-preview";
+import type { DeliveryRequestPreview } from "../delivery-request/request-preview";
 
 const { colors, componentSizes, radius, shadows, spacing, typography } = designTokens;
 
@@ -19,7 +20,15 @@ const stops = [
   },
 ] as const;
 
-export function DeliveryStops(): ReactElement {
+export function DeliveryStops({
+  request,
+}: { request?: DeliveryRequestPreview } = {}): ReactElement {
+  const displayedStops = request
+    ? [
+        { label: "Pickup", place: request.pickup, details: null },
+        { label: "Drop-off", place: request.drop, details: null },
+      ]
+    : stops;
   return (
     <View style={{ gap: spacing.sm, marginTop: spacing.lg }}>
       <Text
@@ -34,7 +43,7 @@ export function DeliveryStops(): ReactElement {
       >
         Your stops
       </Text>
-      {stops.map((stop, index) => (
+      {displayedStops.map((stop, index) => (
         <View
           key={stop.label}
           style={{
@@ -85,98 +94,102 @@ export function DeliveryStops(): ReactElement {
               </Text>
             </View>
           </View>
-          <View style={{ gap: spacing.sm }}>
-            <Text
-              accessibilityLabel={`Sample ${stop.label.toLowerCase()} address: ${stop.details.address}.`}
-              style={{
-                color: colors.charcoal,
-                fontFamily: getFontFamily("medium"),
-                fontSize: typography.sizes.label,
-                lineHeight: typography.lineHeights.supporting,
-              }}
-            >
-              {stop.details.address}
-            </Text>
-            <View
-              style={{
-                backgroundColor: colors.container,
-                borderRadius: radius.md,
-                padding: spacing.sm,
-              }}
-            >
-              <Text
-                accessibilityLabel={`Sample ${stop.label.toLowerCase()} instruction: ${stop.details.instruction}`}
-                style={{
-                  color: colors.forest,
-                  fontFamily: getFontFamily("regular"),
-                  fontSize: typography.sizes.caption,
-                  lineHeight: typography.lineHeights.footnote,
-                }}
-              >
-                {stop.details.instruction}
-              </Text>
-            </View>
-          </View>
-          <View
-            style={{
-              alignItems: "center",
-              borderColor: colors.border,
-              borderTopWidth: componentSizes.borderWidth,
-              flexDirection: "row",
-              flexWrap: "wrap",
-              gap: spacing.sm,
-              paddingTop: spacing.sm,
-            }}
-          >
-            <View style={{ flexGrow: 1 }}>
-              <Text
-                style={{
-                  color: colors.charcoal,
-                  fontFamily: getFontFamily("semibold"),
-                  fontSize: typography.sizes.caption,
-                }}
-              >
-                {stop.details.contact}
-              </Text>
-              <Text
-                accessibilityLabel="Sample masked contact number."
-                style={{
-                  color: colors.forest,
-                  fontFamily: getFontFamily("regular"),
-                  fontSize: typography.sizes.caption,
-                }}
-              >
-                {stop.details.phone}
-              </Text>
-            </View>
-            {["Call", "Message"].map((action) => (
-              <Pressable
-                accessibilityLabel={`${action} ${stop.details.contact.toLowerCase()}. Contact is not connected yet.`}
-                accessibilityRole="button"
-                accessibilityState={{ disabled: true }}
-                disabled
-                key={action}
-                style={{
-                  alignItems: "center",
-                  backgroundColor: colors.container,
-                  borderRadius: radius.pill,
-                  justifyContent: "center",
-                  minHeight: componentSizes.touchTarget,
-                  paddingHorizontal: spacing.md,
-                }}
-              >
+          {stop.details ? (
+            <>
+              <View style={{ gap: spacing.sm }}>
                 <Text
+                  accessibilityLabel={`Sample ${stop.label.toLowerCase()} address: ${stop.details.address}.`}
                   style={{
-                    color: colors.forest,
-                    fontFamily: getFontFamily("semibold"),
-                    fontSize: typography.sizes.caption,
+                    color: colors.charcoal,
+                    fontFamily: getFontFamily("medium"),
+                    fontSize: typography.sizes.label,
+                    lineHeight: typography.lineHeights.supporting,
                   }}
                 >
-                  {action}
+                  {stop.details.address}
                 </Text>
-              </Pressable>
-            ))}
-          </View>
+                <View
+                  style={{
+                    backgroundColor: colors.container,
+                    borderRadius: radius.md,
+                    padding: spacing.sm,
+                  }}
+                >
+                  <Text
+                    accessibilityLabel={`Sample ${stop.label.toLowerCase()} instruction: ${stop.details.instruction}`}
+                    style={{
+                      color: colors.forest,
+                      fontFamily: getFontFamily("regular"),
+                      fontSize: typography.sizes.caption,
+                      lineHeight: typography.lineHeights.footnote,
+                    }}
+                  >
+                    {stop.details.instruction}
+                  </Text>
+                </View>
+              </View>
+              <View
+                style={{
+                  alignItems: "center",
+                  borderColor: colors.border,
+                  borderTopWidth: componentSizes.borderWidth,
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: spacing.sm,
+                  paddingTop: spacing.sm,
+                }}
+              >
+                <View style={{ flexGrow: 1 }}>
+                  <Text
+                    style={{
+                      color: colors.charcoal,
+                      fontFamily: getFontFamily("semibold"),
+                      fontSize: typography.sizes.caption,
+                    }}
+                  >
+                    {stop.details.contact}
+                  </Text>
+                  <Text
+                    accessibilityLabel="Sample masked contact number."
+                    style={{
+                      color: colors.forest,
+                      fontFamily: getFontFamily("regular"),
+                      fontSize: typography.sizes.caption,
+                    }}
+                  >
+                    {stop.details.phone}
+                  </Text>
+                </View>
+                {["Call", "Message"].map((action) => (
+                  <Pressable
+                    accessibilityLabel={`${action} ${stop.details.contact.toLowerCase()}. Contact is not connected yet.`}
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: true }}
+                    disabled
+                    key={action}
+                    style={{
+                      alignItems: "center",
+                      backgroundColor: colors.container,
+                      borderRadius: radius.pill,
+                      justifyContent: "center",
+                      minHeight: componentSizes.touchTarget,
+                      paddingHorizontal: spacing.md,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: colors.forest,
+                        fontFamily: getFontFamily("semibold"),
+                        fontSize: typography.sizes.caption,
+                      }}
+                    >
+                      {action}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : null}
         </View>
       ))}
     </View>

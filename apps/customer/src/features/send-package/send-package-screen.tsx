@@ -20,19 +20,26 @@ import {
   useAppearance,
 } from "@routely/ui-mobile";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import quickSend from "../../../assets/illustrations/quick-send.png";
 import { CounterofferForm } from "./counteroffer-form";
 import { DeliveryModePicker, type DeliveryMode } from "./delivery-mode-picker";
 import { examplePricing, formatExamplePrice, isExamplePriceInRange } from "./example-pricing";
 import { ParcelPhoto } from "./parcel-photo";
+import { useDeliveryPreview } from "../delivery-journey/delivery-preview";
 
 const { colors, componentSizes, radius, shadows, spacing, typography } = designTokens;
 const customSteps = ["Route", "Parcel", "Review", "Price", "Offers"] as const;
 const simpleSteps = ["Route", "Parcel", "Review", "Price"] as const;
 type Step = 0 | 1 | 2 | 3 | 4;
 
-export function SendPackageScreen(): ReactElement {
+export function SendPackageScreen({
+  onOpenJourney,
+  onExit,
+}: {
+  onOpenJourney?: () => void;
+  onExit?: () => void;
+} = {}): ReactElement {
   const router = useRouter();
+  const { startPreview } = useDeliveryPreview();
   const { mode } = useAppearance();
   const accent = designTokens.appearance[mode];
   const insets = useSafeAreaInsets();
@@ -75,7 +82,8 @@ export function SendPackageScreen(): ReactElement {
   function goBack() {
     setAttempted(false);
     if (!deliveryMode) {
-      if (router.canGoBack()) router.back();
+      if (onExit) onExit();
+      else if (router.canGoBack()) router.back();
       else router.replace("/dashboard");
     } else if (step !== 0) setStep(previousStep(step));
     else setDeliveryMode(null);
@@ -115,6 +123,26 @@ export function SendPackageScreen(): ReactElement {
     }
   }
 
+  function openJourney(): void {
+    if (onOpenJourney) onOpenJourney();
+    else router.push("/delivery-journey");
+  }
+
+  function startSimulation(): void {
+    if (!validPrice || (deliveryMode === "custom" && !selectedOffer)) {
+      setAttempted(true);
+      return;
+    }
+    startPreview({
+      pickup: pickup.trim(),
+      dropoff: dropoff.trim(),
+      description: description.trim(),
+      examplePrice: selectedOffer === "counter" ? exampleCounteroffer : Number(price),
+      riderName: selectedOffer === "counter" ? "Ada O." : "Tunde A.",
+    });
+    openJourney();
+  }
+
   return (
     <View style={styles.page}>
       <View style={styles.header}>
@@ -143,6 +171,9 @@ export function SendPackageScreen(): ReactElement {
         style={styles.scroll}
       >
         <PageContainer maxWidth={componentSizes.appShellMaxWidth}>
+          <Text style={styles.demoNotice}>
+            Demo • Use sample details. No booking or uploads; prices are examples.
+          </Text>
           {!deliveryMode ? (
             <DeliveryModePicker
               onSelect={(mode) => {
@@ -166,7 +197,7 @@ export function SendPackageScreen(): ReactElement {
                         ? deliveryMode === "simple"
                           ? "Choose a price"
                           : "Offer your price"
-                        : "Explore offers"}
+                        : "Choose a rider"}
               </Text>
               <Text style={styles.subtitle}>
                 {step === 0
@@ -177,9 +208,9 @@ export function SendPackageScreen(): ReactElement {
                       ? "Review the details you entered."
                       : step === 3
                         ? deliveryMode === "simple"
-                          ? "Choose an example price and let Routely handle assignment."
-                          : "Choose an amount within the example range."
-                        : "See how choosing a rider could work."}
+                          ? "Choose a price for your delivery."
+                          : "Choose an amount within the suggested range."
+                        : "Choose an offer that works for you."}
               </Text>
 
               <View
@@ -199,27 +230,6 @@ export function SendPackageScreen(): ReactElement {
                     </Text>
                   </View>
                 ))}
-              </View>
-
-              <View style={[styles.featureCard, { backgroundColor: accent.primary }]}>
-                <View style={styles.featureCopy}>
-                  <Text style={[styles.featureEyebrow, { color: accent.onPrimary }]}>
-                    THOUGHTFULLY DELIVERED
-                  </Text>
-                  <Text style={[styles.featureTitle, { color: accent.onPrimary }]}>
-                    Your package,{"\n"}our priority.
-                  </Text>
-                  <Text style={[styles.featureText, { color: accent.onPrimary }]}>
-                    A little detail goes a long way.
-                  </Text>
-                </View>
-                <Image
-                  accessibilityElementsHidden
-                  importantForAccessibility="no-hide-descendants"
-                  source={quickSend}
-                  resizeMode="contain"
-                  style={styles.illustration}
-                />
               </View>
 
               <View style={styles.formCard}>
@@ -251,7 +261,7 @@ export function SendPackageScreen(): ReactElement {
                               ? deliveryMode === "simple"
                                 ? "Suggested prices"
                                 : "Your offer"
-                              : "Example rider offers"}
+                              : "Rider offers"}
                     </Text>
                     <Text style={styles.cardSubtitle}>
                       {step === 0
@@ -259,10 +269,10 @@ export function SendPackageScreen(): ReactElement {
                         : step === 1
                           ? "Keep it simple and clear"
                           : step === 2
-                            ? "Nothing has been booked"
+                            ? "Review before continuing"
                             : step === 3
-                              ? "Illustrative amounts only"
-                              : "These are not real riders"}
+                              ? "Suggested amounts"
+                              : "Choose your preferred offer"}
                     </Text>
                   </View>
                 </View>
@@ -354,9 +364,8 @@ export function SendPackageScreen(): ReactElement {
                 ) : step === 3 ? (
                   <View style={styles.fields}>
                     <Text style={styles.helpText}>
-                      Example range: {formatExamplePrice(examplePricing.minimum)}–
-                      {formatExamplePrice(examplePricing.maximum)}. These fixed sample amounts are
-                      not based on your route and are not a quote.
+                      Suggested range: {formatExamplePrice(examplePricing.minimum)}–
+                      {formatExamplePrice(examplePricing.maximum)}
                     </Text>
                     {deliveryMode === "simple" ? (
                       <View style={styles.offers}>
@@ -379,9 +388,7 @@ export function SendPackageScreen(): ReactElement {
                           >
                             <Text style={styles.cardTitle}>{formatExamplePrice(amount)}</Text>
                             <Text style={styles.cardSubtitle}>
-                              {amount === examplePricing.suggested
-                                ? "Example suggestion"
-                                : "Example option"}
+                              {amount === examplePricing.suggested ? "Suggested" : "Option"}
                             </Text>
                           </Pressable>
                         ))}
@@ -402,28 +409,22 @@ export function SendPackageScreen(): ReactElement {
                         }
                       />
                     )}
-                    <Text style={styles.helpText}>
-                      {deliveryMode === "simple"
-                        ? "Routely assignment and booking are not connected."
-                        : "Enter a whole-naira amount. Real price guidance is not connected."}
-                    </Text>
+                    {deliveryMode === "custom" ? (
+                      <Text style={styles.helpText}>Enter a whole-naira amount.</Text>
+                    ) : null}
                   </View>
                 ) : (
                   <View style={styles.fields}>
-                    <Text style={styles.helpText}>
-                      Example only: the second offer is an illustrative amount within the sample
-                      range. No request has been sent.
-                    </Text>
                     <View style={styles.offers}>
                       <OfferCard
-                        label="Example rider A"
+                        label="Tunde A."
                         detail="Accepts your offer"
                         amount={Number(price)}
                         selected={selectedOffer === "original"}
                         onPress={() => setSelectedOffer("original")}
                       />
                       <OfferCard
-                        label="Example rider B"
+                        label="Ada O."
                         detail="Suggests another price"
                         amount={exampleCounteroffer}
                         selected={selectedOffer === "counter"}
@@ -433,13 +434,11 @@ export function SendPackageScreen(): ReactElement {
                     {selectedOffer ? (
                       <>
                         <Text accessibilityLiveRegion="polite" style={styles.selectedText}>
-                          Example selected. No rider has been assigned.
+                          Rider selected
                         </Text>
                         <CounterofferForm
                           key={selectedOffer}
-                          rider={
-                            selectedOffer === "original" ? "Example rider A" : "Example rider B"
-                          }
+                          rider={selectedOffer === "original" ? "Tunde A." : "Ada O."}
                           riderOffer={
                             selectedOffer === "counter" ? exampleCounteroffer : Number(price)
                           }
@@ -450,22 +449,13 @@ export function SendPackageScreen(): ReactElement {
                 )}
               </View>
 
-              <View style={styles.notice}>
-                <RoutelyIcon color={colors.forest} name="shield" />
-                <Text style={styles.noticeText}>
-                  Booking and pricing are not connected. Use sample details; entries are not saved
-                  or sent.
-                </Text>
-              </View>
               {step === 4 || (step === 3 && deliveryMode === "simple") ? (
                 <View style={styles.bookingActions}>
-                  <RoutelyButton fullWidth disabled label="Booking unavailable" />
                   <RoutelyButton
+                    disabled={!validPrice || (deliveryMode === "custom" && !selectedOffer)}
                     fullWidth
-                    label="Explore example journey"
-                    onPress={() => router.push("/delivery-journey")}
-                    trailingIcon="arrowRight"
-                    variant="secondary"
+                    label="Confirm delivery"
+                    onPress={startSimulation}
                   />
                 </View>
               ) : step === 2 ? (
@@ -483,7 +473,7 @@ export function SendPackageScreen(): ReactElement {
                       ? "Continue to package"
                       : step === 1
                         ? "Review details"
-                        : "See example offers"
+                        : "See rider offers"
                   }
                   onPress={continueFlow}
                   trailingIcon="arrowRight"
@@ -552,6 +542,12 @@ function ReviewItem({
 }
 
 const styles = StyleSheet.create({
+  demoNotice: {
+    color: designTokens.textRoles.secondary,
+    fontFamily: getFontFamily("medium"),
+    fontSize: typography.sizes.caption,
+    marginTop: spacing.sm,
+  },
   page: { backgroundColor: colors.white, flex: 1 },
   header: { alignSelf: "center", maxWidth: componentSizes.appShellMaxWidth, width: "100%" },
   back: {
@@ -580,7 +576,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   subtitle: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.label,
     lineHeight: typography.lineHeights.supporting,
@@ -590,7 +586,7 @@ const styles = StyleSheet.create({
   progressItem: { flex: 1, gap: spacing.xs },
   progressBar: { borderRadius: radius.pill, height: componentSizes.indicator },
   progressLabel: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.caption,
   },
@@ -652,7 +648,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeights.cardHeading,
   },
   cardSubtitle: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
   },
@@ -667,7 +663,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
   },
   helpText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,
@@ -706,7 +702,7 @@ const styles = StyleSheet.create({
   review: { gap: spacing.md, marginTop: spacing.lg },
   reviewItem: { alignItems: "flex-start", flexDirection: "row", gap: spacing.sm },
   reviewLabel: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.caption,
   },

@@ -23,7 +23,7 @@ import { DashboardNavigation } from "./dashboard-navigation";
 import { SupportCard, TodaySummaryPreview } from "./dashboard-overview";
 import { RecentActivity } from "./recent-activity";
 import { BikeOpportunityCard } from "../bikes/bike-opportunity-card";
-import type { activeDeliveryPreview } from "../active-delivery/active-delivery-preview";
+import type { DeliveryRequestPreview } from "../delivery-request/request-preview";
 
 const { colors, componentSizes, radius, shadows, spacing, typography } = designTokens;
 
@@ -51,7 +51,13 @@ const examplePerformance = [
   { day: "Sun", height: 40 },
 ] as const;
 
-function Caption({ children, color = colors.muted }: { children: string; color?: string }) {
+function Caption({
+  children,
+  color = designTokens.textRoles.secondary,
+}: {
+  children: string;
+  color?: string;
+}) {
   return (
     <Text
       style={{
@@ -106,7 +112,7 @@ export function DashboardScreen({
   onOpenTopUp,
   currentDelivery,
 }: {
-  currentDelivery: typeof activeDeliveryPreview | null;
+  currentDelivery: Pick<DeliveryRequestPreview, "pickup" | "drop"> | null;
   onOpenRequest: () => void;
   onOpenDeliveries: () => void;
   onOpenBikes: () => void;

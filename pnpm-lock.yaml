@@ -182,6 +182,9 @@ importers:
 
   apps/entry:
     dependencies:
+      '@routely/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@routely/auth':
         specifier: workspace:*
         version: link:../../packages/auth
@@ -191,6 +194,9 @@ importers:
       '@routely/ui-mobile':
         specifier: workspace:*
         version: link:../../packages/ui-mobile
+      '@supabase/supabase-js':
+        specifier: ^2.119.2
+        version: 2.119.2
       expo:
         specifier: ~54.0.0
         version: 54.0.38(@babel/core@7.29.13)(@expo/metro-runtime@6.1.2)(expo-router@6.0.24)(react-native@0.81.5(@babel/core@7.29.13)(@types/react@19.1.17)(react@19.1.0))(react@19.1.0)(typescript@5.9.3)
@@ -394,7 +400,20 @@ importers:
         specifier: ^5.8.3
         version: 5.9.3
 
-  packages/api: {}
+  packages/api:
+    dependencies:
+      '@routely/database':
+        specifier: workspace:*
+        version: link:../database
+      '@routely/types':
+        specifier: workspace:*
+        version: link:../types
+      '@routely/validation':
+        specifier: workspace:*
+        version: link:../validation
+      '@supabase/supabase-js':
+        specifier: ^2.119.2
+        version: 2.119.2
 
   packages/auth:
     dependencies:
@@ -475,7 +494,11 @@ importers:
         specifier: ~19.1.10
         version: 19.1.17
 
-  packages/validation: {}
+  packages/validation:
+    dependencies:
+      '@routely/types':
+        specifier: workspace:*
+        version: link:../types
 
 packages:
 

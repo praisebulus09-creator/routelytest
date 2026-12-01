@@ -1,88 +1,49 @@
-import { Linking, Platform } from "react-native";
-import { useLocalSearchParams, useRouter, Redirect } from "expo-router";
+import { AppShell } from "@routely/ui-mobile";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { AccountAccessScreen } from "../../src/features/first-launch/account-access-screen";
 import { isDemoApk } from "../../src/features/first-launch/demo";
-import {
-  experienceAppTargets,
-  experienceDetails,
-  isDashboardPreviewAvailable,
-  isPublicExperience,
-  openDashboardPreview,
-} from "../../src/features/first-launch/experience";
+import { useEntryAuth } from "../../src/features/auth/auth-context";
+import { getSupabaseConfigurationMessage } from "../../src/features/auth/client";
+import { isPublicExperience } from "../../src/features/first-launch/experience";
 
 export default function AccountAccessRoute() {
   const router = useRouter();
   const { role, returnTo } = useLocalSearchParams<{ role: string; returnTo?: string }>();
   const [message, setMessage] = useState<string>();
+  const { state } = useEntryAuth();
 
-  if (!isPublicExperience(role)) {
-    return <Redirect href="/select-experience" />;
+  if (!isPublicExperience(role)) return <Redirect href="/select-experience" />;
+  if (state.status === "loading" || state.status === "account-loading") {
+    return <AppShell appName="Routely" description="Loading your account." status="loading" />;
+  }
+  if (state.status === "authenticated" || state.status === "account-error") {
+    return <Redirect href="/account" />;
   }
   const experience = role;
 
-  async function openExperience(login = false): Promise<void> {
+  function openLogin(): void {
+    router.push({ pathname: "/login/[role]", params: { role: experience } });
+  }
+
+  function createAccount(): void {
     setMessage(undefined);
-    const target = experienceAppTargets[experience];
-    try {
-      if (Platform.OS === "web") {
-        const webUrl =
-          login && experience === "rider"
-            ? process.env.EXPO_PUBLIC_RIDER_LOGIN_URL ||
-              (__DEV__ ? "http://localhost:8082/login" : null)
-            : target.webUrl;
-        if (!webUrl) {
-          setMessage(
-            `${experienceDetails[experience].title} browser access is not configured. No action was performed.`,
-          );
-          return;
-        }
-        window.location.assign(webUrl);
-      } else {
-        await Linking.openURL(
-          login && experience === "rider" ? "routely-rider:///login" : target.schemeUrl,
-        );
-      }
-    } catch {
-      setMessage(
-        `${experienceDetails[experience].title} app could not be opened. Install its app target or use its browser preview.`,
-      );
+    if (experience === "agent") {
+      setMessage("Agent access is provisioned by operations. No access was granted.");
+      return;
     }
-  }
-
-  function continueToAccountAccess(): void {
     if (isDemoApk) {
-      router.push({ pathname: "/login/[role]", params: { role: experience } });
+      setMessage("Phone verification is unavailable in this build. No account was created.");
       return;
     }
-    if (experience === "rider") {
-      void openExperience();
-      return;
-    }
-    setMessage(
-      experience === "agent"
-        ? "Agent access must be provisioned or authorized by Routely operations. No access was granted."
-        : `${experienceDetails[experience].title} authentication is not configured. No account was created.`,
-    );
-  }
-
-  function continueToLogin(): void {
-    if (isDemoApk) {
-      router.push({ pathname: "/login/[role]", params: { role: experience } });
-      return;
-    }
-    if (experience === "rider") {
-      void openExperience(true);
-      return;
-    }
-    continueToAccountAccess();
+    router.push({ pathname: "/register/[role]", params: { role: experience } });
   }
 
   return (
     <AccountAccessScreen
+      canCreateAccount={!isDemoApk && experience !== "agent" && state.status !== "unconfigured"}
       experience={experience}
-      demoApk={isDemoApk}
-      message={message}
+      message={message ?? (state.status === "unconfigured" ? getSupabaseConfigurationMessage() : undefined)}
       onBack={() => {
         if (returnTo === "general") {
           router.replace("/");
@@ -92,23 +53,8 @@ export default function AccountAccessRoute() {
           router.replace({ pathname: "/welcome/[role]", params: { role: experience } });
         }
       }}
-      onCreateAccount={continueToAccountAccess}
-      onLogin={continueToLogin}
-      onOpenPreview={() => void openExperience()}
-      onOpenDashboardPreview={
-        isDemoApk
-          ? () => router.push({ pathname: "/demo/[role]", params: { role: experience } })
-          : isDashboardPreviewAvailable
-            ? () => {
-                try {
-                  setMessage(undefined);
-                  openDashboardPreview(experience);
-                } catch {
-                  setMessage("The dashboard preview could not be opened. Please try again.");
-                }
-              }
-            : undefined
-      }
+      onCreateAccount={createAccount}
+      onLogin={openLogin}
       onSwitch={() => router.replace("/select-experience")}
     />
   );

@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from "react";
-import { Platform } from "react-native";
 import { normalizePhoneNumber, phoneCountries, signInWithPassword } from "@routely/auth";
 import { AppShell, LoginScreen, RoutelyButton } from "@routely/ui-mobile";
 import { useRouter } from "expo-router";
@@ -59,26 +58,15 @@ export default function LoginRoute() {
           const country = phoneCountries.find((item) => item.country === identity.country);
           if (!country) throw new Error("Choose a valid country.");
           const phone = normalizePhoneNumber(identity.phone, country.country);
-          if (!phone) throw new Error("Enter a valid phone number.");
+          if (!phone) throw new Error("Enter a valid phone number or email address.");
           await signInWithPassword(supabase, { phone }, password);
         } else {
           await signInWithPassword(supabase, { email: identity.email }, password);
         }
         router.replace("/auth/account-status");
       }}
-      onGoogle={async () => {
-        if (!supabase || Platform.OS !== "web") {
-          throw new Error("Google sign-in requires provider and app configuration.");
-        }
-        const { error } = await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: { redirectTo: `${window.location.origin}/login` },
-        });
-        if (error)
-          throw new Error(
-            "Google sign-in is unavailable. Check provider configuration and try again.",
-          );
-      }}
+      passwordSignInAvailable={Boolean(supabase)}
+      recoveryAvailable={false}
       onRecovery={async () => {
         throw new Error("Password recovery is not configured yet. Contact support.");
       }}

@@ -4,7 +4,7 @@ import { designTokens, getFontFamily } from "@routely/design-tokens";
 import { RoutelyButton } from "@routely/ui-mobile";
 import { AuthScreenFrame } from "./auth-screen-frame";
 
-const { colors, spacing, typography } = designTokens;
+const { spacing, typography } = designTokens;
 
 interface AccountStatusScreenProps {
   onBack: () => void;
@@ -25,7 +25,7 @@ export function AccountStatusScreen({
         <Text
           accessibilityLiveRegion="polite"
           style={{
-            color: colors.muted,
+            color: designTokens.textRoles.secondary,
             fontFamily: getFontFamily("regular"),
             fontSize: typography.sizes.body,
             lineHeight: typography.lineHeights.body,

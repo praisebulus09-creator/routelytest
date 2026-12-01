@@ -123,9 +123,6 @@ export function ParcelPhoto({
           />
         ) : null}
       </View>
-      <Text style={styles.hint}>
-        Photos stay on this device temporarily and are not uploaded. Use a sample photo.
-      </Text>
       {error ? (
         <Text accessibilityLiveRegion="polite" style={styles.error}>
           {error}
@@ -157,9 +154,9 @@ const styles = StyleSheet.create({
     fontFamily: getFontFamily("semibold"),
     fontSize: typography.sizes.label,
   },
-  optional: { color: colors.muted, fontFamily: getFontFamily("regular") },
+  optional: { color: designTokens.textRoles.secondary, fontFamily: getFontFamily("regular") },
   hint: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,

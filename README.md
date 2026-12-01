@@ -16,10 +16,10 @@ Routely is a TypeScript monorepo for a managed motorcycle dispatch and logistics
 ## Repository layout
 
 - `apps/entry` - central public first-launch experience for Customer, Rider, Owner, and Agent
-- `apps/customer` - Expo + React Native customer and authorized merchant experience
-- `apps/rider` - Expo + React Native rider app
-- `apps/owner` - Expo + React Native motorcycle owner app
-- `apps/agent` - Expo + React Native field operations app
+- `apps/customer` - legacy Expo customer development/source preview
+- `apps/rider` - legacy Expo rider development/source preview
+- `apps/owner` - legacy Expo motorcycle-owner development/source preview
+- `apps/agent` - legacy Expo field-operations development/source preview
 - `apps/admin` - Next.js operations and platform administration app
 - `apps/partner` - Next.js logistics and fleet partner app
 - `packages/*` - shared, platform-neutral, or platform-specific foundations
@@ -97,14 +97,12 @@ through `8084`, respectively.
 The Next.js previews use `http://localhost:3000` (admin) and `http://localhost:3001` (partner).
 Stop a running preview with `Ctrl+C`.
 
-The entry app stores only the selected experience and introductory-onboarding completion. It does
-not store credentials or grant roles. On native, destination app links use the independent app
-schemes; browser previews use the local ports above. Rider login and account creation both continue
-to the existing phone + SMS OTP flow. Customer and Owner authentication are not connected, and
-Agent access remains operations-provisioned.
-
-Production web builds must provide the four public destination URLs shown in
-`apps/entry/.env.example`; development previews use the localhost defaults.
+`apps/entry` is the central mobile app: login, phone verification, account status, and role-aware
+workspace navigation remain in that app. Selecting an experience is a local preference only.
+Customer, Rider, Owner, and Agent app workspaces remain available as development/source previews;
+Entry does not hand users off to them. Admin, Operations, and Partner access are not public roles.
+Profile and role access are loaded from the existing M002 functions. Business features remain
+unavailable until their secure backend workflows are implemented.
 
 The Rider app includes a phone-number authentication foundation. Live SMS requires the Rider
 Supabase public URL and anon key in `apps/rider/.env.local`, plus phone authentication and an SMS
@@ -129,16 +127,34 @@ applications. Native mobile builds are outside this browser-first setup.
 Supabase CLI configuration and project linking are intentionally not initialized here. No project
 credentials or fake secrets are included.
 
-For Rider phone authentication:
+For Entry phone/password authentication and OTP registration:
 
-1. Copy `apps/rider/.env.example` to `apps/rider/.env.local`.
-2. Set the Supabase project URL and public anon key. Never use a service-role key in the Rider app.
-3. Enable Phone authentication and configure an SMS provider in the Supabase dashboard.
-4. Keep `EXPO_PUBLIC_AUTH_PREVIEW=false` outside development. In development only, setting it to
-   `true` exposes a clearly labelled code-entry preview; it sends no SMS and cannot authenticate.
+1. Copy `apps/entry/.env.example` to `apps/entry/.env.local`.
+2. Set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. The key must be a Supabase
+   publishable key or legacy anon key; both are public client credentials. Never put a secret key,
+   service-role key or database password in Expo configuration.
+3. Enable the Supabase Auth phone provider and configure SMS delivery for OTP registration. If
+   using email/password sign-in, configure the email provider and its confirmation/SMTP requirements.
+4. Restart Expo after changing `.env.local`; this file is ignored by Git.
 
-The Rider OTP service uses Supabase phone OTP request, resend, and verification operations. After
-verification, access remains blocked because rider profile, onboarding, and approval status APIs are
-not yet configured. Phone verification alone does not grant operational access.
+The Entry app remains launchable without these values and shows a recoverable configuration message.
+Real profile and access requests also require a compatible M001/M002 database schema. The verified-phone
+follow-up migration and its additional SQL test have not been runtime-verified; do not treat them as
+validated by the historical CI run or apply them to a hosted project as part of local setup.
+
+After authentication, Entry loads profile and access from the M002 `get_my_profile()` and
+`get_my_access()` functions. Phone verification or role selection alone does not authorize Rider,
+Owner, Agent, Admin, Operations, or Partner activity. Booking, dispatch, payments, custody, and
+approval operations remain unavailable.
+
+The repository includes M001, M002, and a forward migration that requires a currently verified Auth
+phone for Rider and Motorcycle Owner membership requests. Historical isolated CI run
+`46276853625` at commit `1de1ac6f1bf59bf200c338bf897e330e721db3dd` passed the M001 and baseline M002
+SQL suites on PostgreSQL 17.12 with Supabase CLI 3.4.0; the M002 suite had 20 checks. The current
+M002 test and workflow define 21 required checks. The phone-specific check and
+`20261201123000_m002_verified_phone_role_requests.sql` were not part of that run and remain
+unverified by PostgreSQL runtime execution. The phone check and membership insertion are not
+serialized against a concurrent Auth phone change. Repository and CI evidence do not establish
+whether these migrations have been applied to a hosted project.
 
 Install the Supabase CLI and initialize/link a real project separately when backend work is approved.

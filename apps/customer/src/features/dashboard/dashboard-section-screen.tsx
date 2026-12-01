@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   intro: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.label,
     lineHeight: typography.lineHeights.supporting,
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeights.cardHeading,
   },
   description: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.label,
   },
   actionDetail: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,

@@ -4,47 +4,53 @@ Operational and application workflows will be documented here without inventing 
 
 ## Public first launch
 
-`apps/entry` starts with an animated branded initialization screen, validates its app configuration,
-loads Poppins, and restores non-credential entry preferences. A first-time user selects one of
-Customer, Rider, Motorcycle Owner, or Agent and sees the shared login screen. Create an account
-opens that experience's existing welcome, introductory onboarding, and account-access flow.
-Admin and Logistics Partner are not public roles.
+`apps/entry` starts with an animated branded initialization screen, loads Poppins, restores local
+preferences, and then restores the Supabase session. When signed in, it loads the existing M002
+profile and access commands before rendering protected workspace routes. Customer, Rider,
+Motorcycle Owner, and Agent remain selectable experiences; selecting one never grants membership
+or permissions. Admin, Operations, and Logistics Partner are not public roles.
 
 The selected experience is stored using SecureStore on native and local storage on web. Introductory
 completion is stored separately for each experience. Switching experience changes this preference
 only.
 
 Entry preferences never represent an authenticated session, profile, role membership, registration,
-verification, approval, restrictions, or operational availability. The Entry login restores its
-own Supabase session separately; destination apps maintain their own sessions. No common
-profile/status API is configured. Selecting a role never grants access.
+verification, approval, restrictions, or operational availability. Entry uses the existing M002
+`get_my_profile()` and `get_my_access()` functions; account or access errors fail closed. Selecting a
+role never grants access.
 
-For browser testing, Entry's development-only Test mode accepts arbitrary login fields and opens
-the selected localhost dashboard without authentication or sending credentials. The account-access
-screen also links to the dashboard preview. These controls are unavailable in production and native
-builds; each app's development server must be running. Do not enter real credentials in Test mode.
+Login uses the existing phone/email password helper. Registration requests and verifies phone OTP
+through Supabase Auth. The flow collects only a phone number and does not persist extra profile
+details. After authentication, a user may request Rider or Motorcycle Owner membership; the request
+is pending until separately approved and does not itself grant access.
 
-The Entry app's navigation-state types keep those account dimensions separate, but the values remain
-unknown/unavailable until a trusted destination-app or backend adapter exists. Protected account and
-operational routes are therefore not part of this milestone.
+The account screen lists server-returned active and pending roles. Customer, Rider, and Owner
+workspace routes require an active customer-facing membership. The Agent shell requires an active
+Agent staff membership and contains no operational controls. Admin, Operations, and Partner
+boundaries remain closed.
 
-| Application | Feature                 | Route                | Design status | Development status | API dependencies                                        | Testing status                        |
-| ----------- | ----------------------- | -------------------- | ------------- | ------------------ | ------------------------------------------------------- | ------------------------------------- |
-| Entry       | Initialization          | `/`                  | Implemented   | Implemented        | Expo config, Poppins, local preferences                 | Typecheck, lint, browser verification |
-| Entry       | Experience selection    | `/select-experience` | Implemented   | Implemented        | None; preference only                                   | Browser verification                  |
-| Entry       | Login                   | `/login/[role]`      | Implemented   | Partial            | Supabase phone/email; trusted role checks unavailable   | Typecheck, lint, browser verification |
-| Entry       | Role welcome            | `/welcome/[role]`    | Implemented   | Implemented        | Shared Rider route art; other vector art                | Browser verification                  |
-| Entry       | Introductory onboarding | `/onboarding/[role]` | Implemented   | Implemented        | Local preference storage only                           | Browser verification                  |
-| Entry       | Account access          | `/access/[role]`     | Implemented   | Implemented        | Rider app link; other auth flows unavailable/controlled | Browser verification                  |
+| Application | Feature                   | Route                                                            | Design status | Development status    | API dependencies                                           | Testing status                        |
+| ----------- | ------------------------- | ---------------------------------------------------------------- | ------------- | --------------------- | ---------------------------------------------------------- | ------------------------------------- |
+| Entry       | Initialization            | `/`                                                              | Implemented   | Implemented           | Expo config, Poppins, local preferences, Supabase session  | Typecheck, lint                       |
+| Entry       | Experience selection      | `/select-experience`                                             | Implemented   | Implemented           | None; preference only                                      | Browser verification                  |
+| Entry       | Login                     | `/login/[role]`                                                  | Implemented   | Partial               | Supabase phone/email; M002 profile/access reads            | Typecheck, lint                       |
+| Entry       | Role welcome              | `/welcome/[role]`                                                | Implemented   | Implemented           | Shared Rider route art; other vector art                   | Browser verification                  |
+| Entry       | Introductory onboarding   | `/onboarding/[role]`                                             | Implemented   | Implemented           | Local preference storage only                              | Browser verification                  |
+| Entry       | Account access            | `/access/[role]`                                                 | Implemented   | Implemented           | Shared Entry auth; Agent provisioned by operations           | Typecheck, lint                       |
+| Entry       | Phone registration        | `/register/[role]`                                               | In progress   | OTP + pending role request | Supabase phone OTP; M002 identity/access and role-request RPC | Typecheck, lint; phone-specific SQL runtime unverified |
+| Entry       | Account and role status   | `/account`                                                       | Implemented   | Partial               | M002 profile and access commands                              | Typecheck, lint                       |
+| Entry       | Role workspace            | `/workspace/[role]`                                              | In progress   | Non-operational       | M002 active membership; no business APIs                     | Typecheck, lint                       |
+| Entry       | Signup/delivery previews  | `/login/*-preview`                                               | In progress   | Development only      | No live account, booking, or tracking                         | Typecheck, lint                       |
 
-Customer and Owner authentication routes are not implemented. Agent accounts must be provisioned or
-authorized by operations. Rider login now opens the password login screen; Rider account creation
-continues to use the existing phone OTP entry. Successful authentication does not establish Rider
-approval. Registration and identity verification remain separate future workflows.
-
-The Rider phone route restores its persisted Supabase session before showing phone entry. An existing
-session routes only to the current blocked account-status screen because trusted profile and approval
-checks remain unavailable.
+Phone OTP verification may authenticate an existing identity or begin a new one. M002’s Auth
+identity trigger creates the base Customer membership; it does not grant Rider, Owner, Agent, Admin,
+Operations, or Partner permissions. The follow-up role-request migration checks the current Auth
+phone and confirmation timestamp server-side before accepting Rider or Owner requests; client checks
+are UX only. The migration and its phone-specific SQL verification have not been run against
+PostgreSQL. That verification read and the membership insertion are not serialized against a
+concurrent Auth phone change. The registration screen does not collect profile data that has no
+existing backend contract.
+Password recovery remains unavailable.
 
 ## Rider phone authentication
 
@@ -54,15 +60,15 @@ Supabase session. OTPs and pending phone numbers are held only in memory by the 
 Supabase session persistence uses Expo SecureStore.
 
 When Supabase URL/key or SMS delivery is unavailable, the UI explicitly reports that no SMS was
-sent. The development-only `EXPO_PUBLIC_AUTH_PREVIEW=true` option opens the code-entry presentation
-without sending SMS and keeps verification disabled. It is gated by Expo development mode.
+sent. The code-entry preview remains development-gated and cannot verify a number; the normal
+phone-entry screen no longer exposes a preview shortcut.
 
 Rider profile, onboarding, and trusted verification/approval status lookup are not implemented yet.
 After a real OTP verification the app stops at an account-status screen; it grants no operational
 access. A future server-backed status check must be added before routing riders into protected or
 operational screens.
 
-In development, the phone-entry screen also links to `/bike-preferences`, an optional three-step
+The development-only `/bike-preferences` route is an optional three-step
 design preview for motorcycle access and hire purchase interest. Selections stay in screen memory
 only, are not saved or sent, and do not form part of registration. Finishing returns to the previous
 screen without changing authentication. The questions proceed from bike access to hire purchase
@@ -107,13 +113,14 @@ Notifications, operational delivery actions, filters, real wallet transactions, 
 remain unavailable until their services are implemented. The availability switch changes the preview
 only.
 
-The request card's View details button opens `/delivery-request`, a presentation-only details screen
-backed by shared sample values. Back returns to the dashboard, including when the details route is opened directly.
-The View more requests button below Accept Delivery returns to `/delivery-requests`. Accepting a
-delivery remains disabled; no request is submitted or assignment created.
-The Delivery requests quick action opens `/delivery-requests`, a presentation-only inbox with three
-illustrative offers. Each offer opens `/delivery-request` with matching route and estimate details;
-the values do not represent live dispatch or pricing rules, and acceptance remains disabled.
+The request card's View details button opens `/delivery-request`, backed by shared sample values.
+The Delivery requests quick action opens `/delivery-requests`, an inbox with three illustrative
+offers. In development and the separately guarded demo app, a rider can accept one mock offer,
+resume it, and progress through pickup and completion. The selected request and stage stay only in
+memory; a second offer cannot replace an unfinished demo. No real request, assignment, proof,
+payment or earnings are created. Outside these demo contexts, acceptance remains disabled.
+The signup dashboard preview offers the same flow through its `/login/rider-requests-preview`,
+`/login/rider-request-preview`, and `/login/rider-delivery-preview` routes.
 The Deliveries tab and quick action open `/deliveries`, a visual preview with an illustrative
 current delivery and history. Selecting a history card opens `/delivery-history` with its matching
 sample status, route, date and available earnings. A cancelled sample has no earnings figure; no
@@ -124,16 +131,17 @@ location, status, distance and time are illustrative, not
 live tracking or navigation. Its addresses, instructions and masked contact numbers are also sample
 values. If the dashboard's sample current delivery is absent, its shortcut opens the example request
 inbox instead. Live assignment status is not connected; this sample fallback does not determine
-whether a real rider has a delivery. Riders can switch between four local presentation states without sending or persisting any
+whether a real rider has a delivery. The original standalone preview lets riders switch between four presentation states without sending or persisting any
 delivery updates. Add proof opens `/delivery-proof`, and Report issue opens `/report-delivery-issue`.
 These presentation-only screens allow selecting the requested proof options or issue categories.
 Issue text stays in memory; no report is sent. Proof capture, entry and submission are disabled.
-Contact, navigation, pickup, completion and live support actions are also disabled. Get help opens
+Contact, navigation and live support actions remain disabled; pickup and completion controls are
+enabled only for the in-memory demo. Get help opens
 `/support`, a presentation-only hub linking to issue, proof, verification and earnings previews.
 Support contact and emergency calls are not connected; in immediate danger, riders should contact
 local emergency services directly. The stages and
-proof presentation do not define operational or verification rules. The current delivery is separate
-from the new request; neither represents an actual assignment. Before enabling these flows, establish
+proof presentation do not define operational or verification rules. The original sample current
+delivery is separate from the new request; neither represents an actual assignment. Before enabling real flows, establish
 authorized server-side transitions, secure private proof handling and approved proof requirements.
 The Earnings tab and quick action open `/earnings`, a presentation-only wallet and earnings preview.
 Figures are illustrative. The dashboard top-up and Earnings top-up and withdrawal controls open
@@ -207,13 +215,18 @@ The custom mode lets a sender enter a price within a fixed illustrative range, v
 offers, and review a counteroffer and optional message locally. Switching riders discards the draft.
 The displayed range, suggestion, and example counteroffer are fixed demonstration values, not a quote,
 route calculation or approved pricing policy. The 160-character message limit and whole-naira input
-are prototype behavior. No offer, message, request, or rider assignment is created, and final booking
-is disabled. Live pricing limits and acceptance must be validated server-side; photo upload requires
+are prototype behavior. No offer, message, request, or rider assignment is created; confirming the
+delivery starts the demo, not a real booking. Live pricing limits and acceptance must be validated server-side; photo upload requires
 private storage, authorization and upload validation. These steps are not finalized operational requirements.
 
-Both sending modes link to a development-only illustrative delivery journey with selectable finding,
-no-rider, matched and in-transit states. It does not use or transmit the entered delivery details,
-search for riders, create an assignment or show live tracking. It can be opened without booking.
+Both sending modes can start a development-only delivery simulation after selecting an example
+price or rider offer. Pickup, drop-off, parcel description, the selected example amount and a
+fictional rider name remain in memory for the simulation; contact numbers and photos are not
+carried forward. Example stages play automatically at five-second intervals and can be paused or
+advanced manually through an illustrative completed state. Autoplay pauses when leaving the screen.
+The standalone illustrative journey remains accessible from dashboard sections and includes a
+no-rider state. Neither journey creates a request, searches for riders, assigns anyone, or tracks a
+real delivery. Leaving the journey clears the simulation.
 
 The tracking section, delivery history, scheduling, saved addresses, support, wallet, profile, offers and
 location links open section-specific unavailable states. Tracking and delivery history link to the
@@ -236,18 +249,19 @@ and no account, wallet balance, address, promotion or support channel is fabrica
 | Customer    | Offers and rewards | `/dashboard-section?section=offers`     | In progress   | Development only   | Authorized promotions                              | Typecheck, lint, browser verification |
 | Customer    | Current location   | `/dashboard-section?section=location`   | In progress   | Development only   | Location permission and services                   | Typecheck, lint, browser verification |
 
-## Rider password login (in progress)
+## Central authentication and workspaces
 
-The shared mobile login screen is connected to Rider `/login` for Supabase phone/password and
-email/password sign-in. Existing sessions and successful sign-ins stop at `/auth/account-status`;
-they do not grant operational access. Incorrect-credential errors do not reveal account existence.
-The Entry app uses `EXPO_PUBLIC_RIDER_LOGIN_URL` for the production browser login handoff; the
-existing registration handoff is unchanged.
+Entry owns login, phone OTP registration, session restoration, account loading, and logout for all
+public experiences. Password login accepts phone or email. Phone numbers without a country code
+default to Nigeria. Password recovery is not configured.
 
-Web Google sign-in requires a configured Supabase project, the Google provider, and allowed
-redirects to the relevant Entry `/login/[role]` or Rider `/login` URL. Native Google sign-in is not
-implemented. Username login is deliberately unavailable pending a secure backend. Phone and email recovery forms are present but
-not connected; no recovery request is sent. Implement verified recovery and callback handling
-before enabling them. Shared login has not yet been integrated into Customer, Owner, Agent, Admin,
-or Partner, and trusted authorization checks are still required for every app. Entry provides the
-shared login for public experiences, but its session is not transferred to destination apps.
+After authentication, Entry calls the existing M002 `get_my_profile()` and `get_my_access()`
+functions. Their responses are validated and matched to the authenticated session user before any
+workspace can render. An error or malformed response leaves protected workspaces unavailable.
+Customer, Rider, and Motorcycle Owner workspaces require an active M002 customer-facing membership.
+Agent is operations-provisioned; its limited workspace shell is available only when M002 returns an
+active Agent staff membership. Admin, Operations, and Partner operational access remains closed.
+
+These are account and navigation foundations only. Business endpoints for booking, delivery,
+verification decisions, payments, dispatch, custody, tracking, support, and settlements are not
+implemented. Their workspace cards state that the services are unavailable and perform no action.

@@ -17,20 +17,16 @@ const { colors, componentSizes, radius, spacing, typography } = designTokens;
 
 interface PhoneEntryScreenProps {
   configured: boolean;
-  previewEnabled: boolean;
   onBack: () => void;
-  onPreviewBikePreferences: () => void;
+  onLogin: () => void;
   onRequestOtp: (phone: string) => Promise<void>;
-  onPreviewOtp: (phone: string) => void;
 }
 
 export function PhoneEntryScreen({
   configured,
-  previewEnabled,
   onBack,
-  onPreviewBikePreferences,
+  onLogin,
   onRequestOtp,
-  onPreviewOtp,
 }: PhoneEntryScreenProps): ReactElement {
   const [country, setCountry] = useState<PhoneCountry>(phoneCountries[0]!);
   const [countryPickerVisible, setCountryPickerVisible] = useState(false);
@@ -70,27 +66,41 @@ export function PhoneEntryScreen({
   return (
     <>
       <AuthScreenFrame
-        description="We'll text you a one-time code."
+        description="Enter your phone number to continue."
+        footer={
+          <Pressable
+            accessibilityRole="button"
+            onPress={onLogin}
+            style={{
+              alignItems: "center",
+              justifyContent: "center",
+              minHeight: componentSizes.touchTarget,
+            }}
+          >
+            <Text
+              style={{
+                color: colors.forest,
+                fontFamily: getFontFamily("medium"),
+                fontSize: typography.sizes.label,
+              }}
+            >
+              Already have an account?{" "}
+              <Text style={{ color: colors.charcoal, fontFamily: getFontFamily("semibold") }}>
+                Log in
+              </Text>
+            </Text>
+          </Pressable>
+        }
         onBack={onBack}
-        title="Your phone number"
+        referenceDesign
+        title="Hello...!"
       >
-        <Text
-          style={{
-            color: colors.charcoal,
-            fontFamily: getFontFamily("medium"),
-            fontSize: typography.sizes.label,
-            fontWeight: typography.weights.medium,
-            marginBottom: spacing.sm,
-          }}
-        >
-          Phone number
-        </Text>
         <View
           style={{
             alignItems: "center",
-            backgroundColor: colors.white,
+            backgroundColor: colors.background,
             borderColor: error ? colors.error : colors.border,
-            borderRadius: radius.input,
+            borderRadius: radius.pill,
             borderWidth: componentSizes.borderWidth,
             flexDirection: "row",
             minHeight: componentSizes.buttonHeight,
@@ -110,7 +120,7 @@ export function PhoneEntryScreen({
           >
             <Text
               style={{
-                color: colors.charcoal,
+                color: colors.forest,
                 fontFamily: getFontFamily("semibold"),
                 fontSize: typography.sizes.label,
                 fontWeight: typography.weights.semibold,
@@ -118,7 +128,11 @@ export function PhoneEntryScreen({
             >
               {country.callingCode}
             </Text>
-            <RoutelyIcon color={colors.muted} name="chevronRight" size={componentSizes.iconSmall} />
+            <RoutelyIcon
+              color={colors.forest}
+              name="chevronRight"
+              size={componentSizes.iconSmall}
+            />
           </Pressable>
           <View
             style={{
@@ -138,14 +152,15 @@ export function PhoneEntryScreen({
               setError(null);
             }}
             placeholder="801 234 5678"
-            placeholderTextColor={colors.muted}
+            placeholderTextColor={`${colors.charcoal}A6`}
             returnKeyType="done"
             style={{
-              color: colors.charcoal,
+              color: colors.forest,
               flex: 1,
               fontFamily: getFontFamily("regular"),
-              fontSize: typography.sizes.body,
+              fontSize: typography.sizes.label,
               minHeight: componentSizes.buttonHeight,
+              minWidth: 0,
               paddingHorizontal: spacing.md,
             }}
             value={phoneInput}
@@ -154,15 +169,16 @@ export function PhoneEntryScreen({
         {error ? <AuthInlineMessage>{error}</AuthInlineMessage> : null}
         {!configured ? (
           <AuthInlineMessage tone="notice">
-            Live SMS verification is not configured. No code will be sent.
+            SMS verification is not configured. No code will be sent.
           </AuthInlineMessage>
         ) : null}
         <View style={{ marginTop: spacing.xl }}>
           <RoutelyButton
             disabled={pending}
-            fullWidth
             label={pending ? "Sending code…" : "Continue"}
             onPress={handleContinue}
+            style={{ alignSelf: "center", minWidth: spacing["3xl"] * 2 + spacing.md }}
+            variant="forest"
           />
           {pending ? (
             <ActivityIndicator
@@ -171,56 +187,6 @@ export function PhoneEntryScreen({
               size="small"
               style={{ marginTop: spacing.md }}
             />
-          ) : null}
-          {previewEnabled && !configured ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                if (!normalizedPhone) {
-                  setError("Enter a valid phone number to preview code entry.");
-                  return;
-                }
-                setError(null);
-                onPreviewOtp(normalizedPhone);
-              }}
-              style={{ alignSelf: "center", marginTop: spacing.md, minHeight: 44 }}
-            >
-              <Text
-                style={{
-                  color: colors.forest,
-                  fontFamily: getFontFamily("semibold"),
-                  fontSize: typography.sizes.label,
-                  fontWeight: typography.weights.semibold,
-                  padding: spacing.sm,
-                  textAlign: "center",
-                }}
-              >
-                Preview code entry (no SMS)
-              </Text>
-            </Pressable>
-          ) : null}
-          {__DEV__ ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={onPreviewBikePreferences}
-              style={{
-                alignSelf: "center",
-                marginTop: spacing.md,
-                minHeight: componentSizes.touchTarget,
-              }}
-            >
-              <Text
-                style={{
-                  color: colors.forest,
-                  fontFamily: getFontFamily("semibold"),
-                  fontSize: typography.sizes.label,
-                  padding: spacing.sm,
-                  textAlign: "center",
-                }}
-              >
-                Bike preferences (not saved)
-              </Text>
-            </Pressable>
           ) : null}
         </View>
       </AuthScreenFrame>
@@ -296,7 +262,7 @@ export function PhoneEntryScreen({
                     </Text>
                     <Text
                       style={{
-                        color: colors.muted,
+                        color: designTokens.textRoles.secondary,
                         fontFamily: getFontFamily("medium"),
                         fontSize: typography.sizes.label,
                         fontWeight: typography.weights.medium,

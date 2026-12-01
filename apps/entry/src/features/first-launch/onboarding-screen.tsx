@@ -160,7 +160,7 @@ export function IntroductoryOnboardingScreen({
             </Text>
             <Text
               style={{
-                color: colors.muted,
+                color: designTokens.textRoles.secondary,
                 fontFamily: getFontFamily("regular"),
                 fontSize: typography.sizes.body,
                 lineHeight: typography.lineHeights.body,
@@ -222,7 +222,7 @@ export function IntroductoryOnboardingScreen({
             >
               <Text
                 style={{
-                  color: colors.muted,
+                  color: designTokens.textRoles.secondary,
                   fontFamily: getFontFamily("medium"),
                   fontSize: typography.sizes.label,
                   fontWeight: typography.weights.medium,

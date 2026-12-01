@@ -18,7 +18,10 @@ export function RoleSelectionScreen({ error, onContinue }: RoleSelectionScreenPr
   const [selectedExperience, setSelectedExperience] = useState<PublicExperience | null>(null);
   const [pending, setPending] = useState(false);
   const compact = height < 700 || width < 380;
-  const illustrationWidth = Math.min(width - spacing.lg * 2, compact ? 420 : 480);
+  const illustrationWidth = Math.min(
+    width - spacing.lg * 2,
+    compact ? spacing["3xl"] * 4 : spacing["3xl"] * 5,
+  );
 
   async function continueSelection(): Promise<void> {
     if (!selectedExperience || pending) {
@@ -48,7 +51,6 @@ export function RoleSelectionScreen({ error, onContinue }: RoleSelectionScreenPr
             alignSelf: "center",
             aspectRatio: 1229 / 850,
             marginBottom: compact ? spacing.sm : spacing.md,
-            maxWidth: 480,
             width: illustrationWidth,
           }}
         >
@@ -65,16 +67,16 @@ export function RoleSelectionScreen({ error, onContinue }: RoleSelectionScreenPr
           style={{
             color: colors.charcoal,
             fontFamily: getFontFamily("bold"),
-            fontSize: typography.sizes.sectionHeading,
+            fontSize: typography.sizes.heading,
             fontWeight: typography.weights.bold,
-            lineHeight: typography.lineHeights.compactHeading,
+            lineHeight: typography.lineHeights.heading,
           }}
         >
           Choose your experience.
         </Text>
         <Text
           style={{
-            color: colors.muted,
+            color: designTokens.textRoles.secondary,
             fontFamily: getFontFamily("regular"),
             fontSize: typography.sizes.body,
             lineHeight: typography.lineHeights.body,
@@ -86,7 +88,7 @@ export function RoleSelectionScreen({ error, onContinue }: RoleSelectionScreenPr
         <View
           accessibilityRole="radiogroup"
           style={{
-            gap: compact ? spacing.sm : spacing.md,
+            gap: spacing.sm,
             marginTop: compact ? spacing.md : spacing.lg,
           }}
         >
@@ -99,7 +101,7 @@ export function RoleSelectionScreen({ error, onContinue }: RoleSelectionScreenPr
                 description={details.description}
                 icon={details.icon}
                 key={experience}
-                label={details.label}
+                label={details.title}
                 onSelect={() => setSelectedExperience(experience)}
                 selected={selected}
                 surfaceTone={experience === "customer" || experience === "owner" ? "lime" : "white"}
@@ -126,12 +128,11 @@ export function RoleSelectionScreen({ error, onContinue }: RoleSelectionScreenPr
             fullWidth
             label={pending ? "Saving…" : "Continue"}
             onPress={() => void continueSelection()}
-            style={{ opacity: selectedExperience ? 1 : 0.45 }}
             trailingIcon="arrowRight"
           />
           <Text
             style={{
-              color: colors.muted,
+              color: designTokens.textRoles.secondary,
               fontFamily: getFontFamily("regular"),
               fontSize: typography.sizes.label,
               lineHeight: typography.lineHeights.supporting,

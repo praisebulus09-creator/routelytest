@@ -1,15 +1,19 @@
 import { Redirect, useRouter } from "expo-router";
 import { DashboardScreen } from "../src/features/dashboard/dashboard-screen";
 import { activeDeliveryPreview } from "../src/features/active-delivery/active-delivery-preview";
+import { useRiderDeliveryDemo } from "../src/features/active-delivery/rider-delivery-demo";
 
 export default function RiderDashboardRoute() {
   const router = useRouter();
+  const { delivery } = useRiderDeliveryDemo();
 
   if (!__DEV__) return <Redirect href="/" />;
 
   return (
     <DashboardScreen
-      currentDelivery={activeDeliveryPreview}
+      currentDelivery={
+        delivery ? (delivery.stage === "complete" ? null : delivery.request) : activeDeliveryPreview
+      }
       onOpenDeliveries={() => router.replace("/deliveries")}
       onOpenBikes={() => router.push("/bikes")}
       onOpenDeliveryHistory={() =>

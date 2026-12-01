@@ -51,12 +51,10 @@ export function CounterofferForm({
         </View>
       </View>
       <Text style={styles.hint}>
-        Example only. Nothing is sent to riders. Switching riders clears this draft.
-      </Text>
-      <Text style={styles.hint}>
-        Example range: {formatExamplePrice(examplePricing.minimum)}–
+        Suggested range: {formatExamplePrice(examplePricing.minimum)}–
         {formatExamplePrice(examplePricing.maximum)}.
       </Text>
+      <Text style={styles.hint}>Demo draft only; it will not change the delivery price.</Text>
       <RoutelyTextField
         autoComplete="off"
         error={
@@ -88,7 +86,7 @@ export function CounterofferForm({
         value={message}
       />
       <Text style={styles.hint}>
-        {message.length}/{messageLimit} characters. Use sample details only.
+        {message.length}/{messageLimit} characters
       </Text>
       <RoutelyButton fullWidth label="Review counteroffer" onPress={review} variant="secondary" />
       {reviewed ? (
@@ -98,7 +96,7 @@ export function CounterofferForm({
             {rider}: ₦{Number(amount).toLocaleString("en-NG")}
           </Text>
           {message.trim() ? <Text style={styles.reviewText}>{message.trim()}</Text> : null}
-          <Text style={styles.hint}>Not sent. Messaging and bargaining are not connected.</Text>
+          <Text style={styles.hint}>Demo draft only; not sent or applied to this delivery.</Text>
         </View>
       ) : null}
     </View>
@@ -130,7 +128,7 @@ const styles = StyleSheet.create({
     fontSize: typography.sizes.label,
   },
   subtitle: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,
@@ -141,7 +139,7 @@ const styles = StyleSheet.create({
     textAlignVertical: "top",
   },
   hint: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,

@@ -8,10 +8,12 @@
     "build": "expo export --platform web",
     "android": "expo start --android --port 8080",
     "lint": "eslint .",
+    "test": "node --test tests",
     "typecheck": "tsc --noEmit",
     "clean": "node -e \"require('node:fs').rmSync('.expo',{recursive:true,force:true});require('node:fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "dependencies": {
+    "@routely/api": "workspace:*",
     "@routely/auth": "workspace:*",
     "@routely/design-tokens": "workspace:*",
     "@routely/ui-mobile": "workspace:*",
@@ -23,6 +25,7 @@
     "expo-router": "~6.0.24",
     "expo-secure-store": "~15.0.8",
     "expo-status-bar": "~3.0.9",
+    "@supabase/supabase-js": "^2.119.2",
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "react-native": "0.81.5",

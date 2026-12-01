@@ -142,6 +142,7 @@ export function OtpVerificationScreen({
             : `Live SMS is not configured for ${maskPhoneNumber(phone)}. No code was sent.`
       }
       onBack={onBack}
+      referenceDesign
       title="Check your phone."
     >
       <View
@@ -172,11 +173,11 @@ export function OtpVerificationScreen({
             returnKeyType={index === otpLength - 1 ? "done" : "next"}
             selectTextOnFocus
             style={{
-              backgroundColor: colors.white,
+              backgroundColor: colors.background,
               borderColor: messageTone === "error" && message ? colors.error : colors.border,
               borderRadius: radius.input,
               borderWidth: componentSizes.borderWidth,
-              color: colors.charcoal,
+              color: colors.forest,
               flex: 1,
               fontFamily: getFontFamily("semibold"),
               fontSize: typography.sizes.heading,
@@ -228,9 +229,10 @@ export function OtpVerificationScreen({
       <View style={{ marginTop: spacing.md }}>
         <RoutelyButton
           disabled={!isComplete || pendingAction !== null || !configured || previewMode}
-          fullWidth
           label={pendingAction === "verify" ? "Verifying…" : "Verify"}
           onPress={handleVerify}
+          style={{ alignSelf: "center", minWidth: spacing["3xl"] * 2 + spacing.md }}
+          variant="forest"
         />
         {pendingAction ? (
           <ActivityIndicator
@@ -247,7 +249,7 @@ export function OtpVerificationScreen({
           {secondsLeft > 0 ? (
             <Text
               style={{
-                color: colors.muted,
+                color: designTokens.textRoles.secondary,
                 fontFamily: getFontFamily("regular"),
                 fontSize: typography.sizes.label,
               }}

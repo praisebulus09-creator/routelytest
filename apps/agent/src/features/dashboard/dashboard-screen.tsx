@@ -383,7 +383,7 @@ const styles = StyleSheet.create({
   },
   profile: { alignItems: "center", flexDirection: "row", gap: spacing.md, marginTop: spacing.md },
   greeting: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.caption,
   },
@@ -401,7 +401,7 @@ const styles = StyleSheet.create({
     width: componentSizes.indicator,
   },
   statusText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
   },
@@ -601,7 +601,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeights.caption,
   },
   actionStatus: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     marginTop: spacing.xs,
@@ -635,7 +635,7 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeights.footnote,
   },
   supportingText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.caption,
@@ -691,7 +691,7 @@ const styles = StyleSheet.create({
   },
   chartMessageText: {
     backgroundColor: colors.white,
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
   },

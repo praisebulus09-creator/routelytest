@@ -1,19 +1,32 @@
 import { useState, type ReactElement } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { designTokens, getFontFamily } from "@routely/design-tokens";
-import { PageContainer, RoutelyIcon, useAppearance } from "@routely/ui-mobile";
+import { PageContainer, RoutelyButton, RoutelyIcon, useAppearance } from "@routely/ui-mobile";
 import { activeDeliveryPreview } from "./active-delivery-preview";
 import { DeliveryAssistance } from "./delivery-assistance";
 import { DeliveryStops } from "./delivery-stops";
 import { journeyStages } from "./journey-preview";
 import { RouteIllustration } from "./route-illustration";
+import type { RiderDeliveryDemo } from "./rider-delivery-demo";
 
 const { colors, componentSizes, radius, shadows, spacing, typography } = designTokens;
 
-export function ActiveDeliveryScreen({ onBack }: { onBack: () => void }): ReactElement {
+export function ActiveDeliveryScreen({
+  onBack,
+  demo,
+  onAdvanceDemo,
+  onFinishDemo,
+}: {
+  onBack: () => void;
+  demo?: RiderDeliveryDemo;
+  onAdvanceDemo?: () => void;
+  onFinishDemo?: () => void;
+}): ReactElement {
   const { mode } = useAppearance();
   const accent = designTokens.appearance[mode];
-  const [stage, setStage] = useState<(typeof journeyStages)[number]>(journeyStages[0]);
+  const [selectedStage, setStage] = useState<(typeof journeyStages)[number]>(journeyStages[0]);
+  const stage = demo ? journeyStages.find((item) => item.id === demo.stage)! : selectedStage;
+  const delivery = demo?.request ?? activeDeliveryPreview;
 
   return (
     <View style={{ backgroundColor: colors.white, flex: 1 }}>
@@ -48,6 +61,18 @@ export function ActiveDeliveryScreen({ onBack }: { onBack: () => void }): ReactE
               {stage.id === "complete" ? "Delivery summary" : "Active delivery"}
             </Text>
           </View>
+          {demo ? (
+            <Text
+              style={{
+                color: colors.forest,
+                fontFamily: getFontFamily("medium"),
+                fontSize: typography.sizes.caption,
+                marginTop: spacing.sm,
+              }}
+            >
+              Demo • No real dispatch, navigation or earnings.
+            </Text>
+          ) : null}
 
           <View style={{ marginTop: spacing.lg }}>
             <RouteIllustration stage={stage.id} />
@@ -86,7 +111,7 @@ export function ActiveDeliveryScreen({ onBack }: { onBack: () => void }): ReactE
               marginTop: spacing.sm,
             }}
           >
-            Live tracking and navigation are not connected yet.
+            Illustrative map, not a live route.
           </Text>
 
           <View
@@ -136,73 +161,77 @@ export function ActiveDeliveryScreen({ onBack }: { onBack: () => void }): ReactE
                     fontSize: typography.sizes.caption,
                   }}
                 >
-                  Est. trip {activeDeliveryPreview.distance} · {activeDeliveryPreview.duration}
+                  Est. trip {delivery.distance} · {delivery.duration}
                 </Text>
               ) : null}
             </View>
-            <View
-              accessibilityRole="tablist"
-              accessibilityLabel="Delivery stage preview"
-              style={{ flexDirection: "row", gap: spacing.sm }}
-            >
-              {journeyStages.map((item, index) => (
-                <Pressable
-                  accessibilityLabel={`View ${item.label} stage`}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: item.id === stage.id }}
-                  aria-selected={item.id === stage.id}
-                  key={item.id}
-                  onPress={() => setStage(item)}
-                  style={{
-                    alignItems: "center",
-                    flex: 1,
-                    gap: spacing.xs,
-                    minHeight: componentSizes.touchTarget,
-                  }}
+            {!demo ? (
+              <>
+                <View
+                  accessibilityRole="tablist"
+                  accessibilityLabel="Delivery stage preview"
+                  style={{ flexDirection: "row", gap: spacing.sm }}
                 >
-                  <View
-                    style={{
-                      alignItems: "center",
-                      backgroundColor: item.id === stage.id ? accent.primary : colors.container,
-                      borderRadius: radius.pill,
-                      height: spacing.xl,
-                      justifyContent: "center",
-                      width: spacing.xl,
-                    }}
-                  >
-                    <Text
+                  {journeyStages.map((item, index) => (
+                    <Pressable
+                      accessibilityLabel={`View ${item.label} stage`}
+                      accessibilityRole="tab"
+                      accessibilityState={{ selected: item.id === stage.id }}
+                      aria-selected={item.id === stage.id}
+                      key={item.id}
+                      onPress={() => setStage(item)}
                       style={{
-                        color: item.id === stage.id ? accent.onPrimary : colors.forest,
-                        fontFamily: getFontFamily("semibold"),
-                        fontSize: typography.sizes.caption,
+                        alignItems: "center",
+                        flex: 1,
+                        gap: spacing.xs,
+                        minHeight: componentSizes.touchTarget,
                       }}
                     >
-                      {index + 1}
-                    </Text>
-                  </View>
-                  <Text
-                    style={{
-                      color: colors.forest,
-                      fontFamily: getFontFamily("medium"),
-                      fontSize: typography.sizes.caption,
-                      textAlign: "center",
-                    }}
-                  >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              ))}
-            </View>
-            <Text
-              style={{
-                color: colors.forest,
-                fontFamily: getFontFamily("regular"),
-                fontSize: typography.sizes.caption,
-                lineHeight: typography.lineHeights.footnote,
-              }}
-            >
-              Tap a stage to view it. No delivery updates are sent.
-            </Text>
+                      <View
+                        style={{
+                          alignItems: "center",
+                          backgroundColor: item.id === stage.id ? accent.primary : colors.container,
+                          borderRadius: radius.pill,
+                          height: spacing.xl,
+                          justifyContent: "center",
+                          width: spacing.xl,
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: item.id === stage.id ? accent.onPrimary : colors.forest,
+                            fontFamily: getFontFamily("semibold"),
+                            fontSize: typography.sizes.caption,
+                          }}
+                        >
+                          {index + 1}
+                        </Text>
+                      </View>
+                      <Text
+                        style={{
+                          color: colors.forest,
+                          fontFamily: getFontFamily("medium"),
+                          fontSize: typography.sizes.caption,
+                          textAlign: "center",
+                        }}
+                      >
+                        {item.label}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                <Text
+                  style={{
+                    color: colors.forest,
+                    fontFamily: getFontFamily("regular"),
+                    fontSize: typography.sizes.caption,
+                    lineHeight: typography.lineHeights.footnote,
+                  }}
+                >
+                  Tap a stage to view it. No delivery updates are sent.
+                </Text>
+              </>
+            ) : null}
           </View>
 
           {stage.action ? (
@@ -214,38 +243,48 @@ export function ActiveDeliveryScreen({ onBack }: { onBack: () => void }): ReactE
                 marginTop: spacing.md,
               }}
             >
-              {["Open navigation", stage.action].map((label) => (
-                <Pressable
-                  accessibilityLabel={`${label}. Not connected yet.`}
-                  accessibilityRole="button"
-                  accessibilityState={{ disabled: true }}
-                  disabled
-                  key={label}
-                  style={{
-                    alignItems: "center",
-                    backgroundColor: label === stage.action ? accent.primary : colors.container,
-                    borderRadius: radius.pill,
-                    flexGrow: 1,
-                    justifyContent: "center",
-                    minHeight: componentSizes.touchTarget,
-                    opacity: label === stage.action ? 0.6 : 1,
-                    paddingHorizontal: spacing.md,
-                  }}
-                >
-                  <Text
+              {[
+                "Open navigation",
+                demo && stage.id === "drop-off" ? "Complete delivery" : stage.action,
+              ].map((label) => {
+                const simulatedAction = !!demo && label !== "Open navigation";
+                return (
+                  <Pressable
+                    accessibilityLabel={
+                      simulatedAction ? `${label} (demo)` : `${label}. Not connected yet.`
+                    }
+                    accessibilityRole="button"
+                    accessibilityState={{ disabled: !simulatedAction }}
+                    disabled={!simulatedAction}
+                    key={label}
+                    onPress={simulatedAction ? onAdvanceDemo : undefined}
                     style={{
-                      color: label === stage.action ? accent.onPrimary : colors.forest,
-                      fontFamily: getFontFamily("semibold"),
-                      fontSize: typography.sizes.caption,
+                      alignItems: "center",
+                      backgroundColor:
+                        label !== "Open navigation" ? accent.primary : colors.container,
+                      borderRadius: radius.pill,
+                      flexGrow: 1,
+                      justifyContent: "center",
+                      minHeight: componentSizes.touchTarget,
+                      opacity: label !== "Open navigation" && !simulatedAction ? 0.6 : 1,
+                      paddingHorizontal: spacing.md,
                     }}
                   >
-                    {label}
-                  </Text>
-                </Pressable>
-              ))}
+                    <Text
+                      style={{
+                        color: label !== "Open navigation" ? accent.onPrimary : colors.forest,
+                        fontFamily: getFontFamily("semibold"),
+                        fontSize: typography.sizes.caption,
+                      }}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           ) : null}
-          {stage.action ? (
+          {stage.action && !demo ? (
             <Text
               style={{
                 color: colors.forest,
@@ -259,7 +298,12 @@ export function ActiveDeliveryScreen({ onBack }: { onBack: () => void }): ReactE
             </Text>
           ) : null}
 
-          <DeliveryStops />
+          {demo && stage.id === "complete" && onFinishDemo ? (
+            <View style={{ marginTop: spacing.md }}>
+              <RoutelyButton fullWidth label="Done" onPress={onFinishDemo} />
+            </View>
+          ) : null}
+          <DeliveryStops request={demo?.request} />
 
           <View
             style={{
@@ -273,8 +317,8 @@ export function ActiveDeliveryScreen({ onBack }: { onBack: () => void }): ReactE
             }}
           >
             {[
-              { label: "Package", value: activeDeliveryPreview.package },
-              { label: "Estimated earnings", value: activeDeliveryPreview.earnings },
+              { label: "Package", value: delivery.package },
+              { label: "Estimated earnings", value: delivery.earnings },
             ].map((item) => (
               <View key={item.label} style={{ flexGrow: 1 }}>
                 <Text
@@ -299,7 +343,7 @@ export function ActiveDeliveryScreen({ onBack }: { onBack: () => void }): ReactE
             ))}
           </View>
 
-          <DeliveryAssistance completed={stage.id === "complete"} />
+          {!demo ? <DeliveryAssistance completed={stage.id === "complete"} /> : null}
         </PageContainer>
       </ScrollView>
     </View>

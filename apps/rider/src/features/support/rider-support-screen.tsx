@@ -244,7 +244,7 @@ export function RiderSupportScreen(): ReactElement {
             >
               <Text
                 style={{
-                  color: colors.muted,
+                  color: designTokens.textRoles.secondary,
                   fontFamily: getFontFamily("semibold"),
                   fontSize: typography.sizes.caption,
                 }}
@@ -314,7 +314,7 @@ export function RiderSupportScreen(): ReactElement {
               </Text>
               <Text
                 style={{
-                  color: colors.muted,
+                  color: designTokens.textRoles.secondary,
                   fontFamily: getFontFamily("regular"),
                   fontSize: typography.sizes.caption,
                   marginTop: spacing.xs,
@@ -402,7 +402,7 @@ export function RiderSupportScreen(): ReactElement {
 
           <Text
             style={{
-              color: colors.muted,
+              color: designTokens.textRoles.secondary,
               fontFamily: getFontFamily("regular"),
               fontSize: typography.sizes.caption,
               lineHeight: typography.lineHeights.supporting,

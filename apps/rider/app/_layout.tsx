@@ -8,13 +8,23 @@ import {
   useRoutelyFonts,
   WebBaseStyles,
 } from "@routely/ui-mobile";
+import { RiderDeliveryDemoProvider } from "../src/features/active-delivery/rider-delivery-demo";
 
 function RiderNavigation() {
-  const isDashboard = usePathname() === "/dashboard";
+  const pathname = usePathname();
+  const isDashboard = pathname === "/dashboard";
   const { mode } = useAppearance();
 
   return (
-    <AppearanceFrame accentBackground={isDashboard} showSwitch={!isDashboard}>
+    <AppearanceFrame
+      accentBackground={isDashboard}
+      showSwitch={
+        !isDashboard &&
+        pathname !== "/login" &&
+        pathname !== "/auth/phone" &&
+        pathname !== "/auth/verify"
+      }
+    >
       {isDashboard ? (
         <StatusBar barStyle={mode === "lime" ? "dark-content" : "light-content"} />
       ) : null}
@@ -47,7 +57,9 @@ export default function RootLayout() {
     <>
       <WebBaseStyles />
       <AppearanceProvider appName="rider">
-        <RiderNavigation />
+        <RiderDeliveryDemoProvider>
+          <RiderNavigation />
+        </RiderDeliveryDemoProvider>
       </AppearanceProvider>
     </>
   );

@@ -1,10 +1,20 @@
-import { useState, type ReactElement } from "react";
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
+import {
+  BackHandler,
+  Image,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { useFocusEffect, useNavigation, useRouter } from "expo-router";
 import { designTokens, getFontFamily } from "@routely/design-tokens";
 import {
   AppearanceSwitch,
   PageContainer,
+  RoutelyButton,
   RoutelyIcon,
   useAppearance,
   type RoutelyIconName,
@@ -12,6 +22,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import map from "../../../assets/illustrations/sender-map.png";
 import packageArtwork from "../../../assets/illustrations/quick-send.png";
+import { formatExamplePrice } from "../send-package/example-pricing";
+import { useDeliveryPreview } from "./delivery-preview";
 
 const { colors, componentSizes, radius, shadows, spacing, typography } = designTokens;
 
@@ -20,29 +32,36 @@ const scenes = [
     id: "finding",
     label: "Finding",
     title: "Finding your rider",
-    detail: "See how a rider search could look after a request.",
+    detail: "We're finding a rider for your delivery.",
     icon: "search",
   },
   {
     id: "unavailable",
     label: "No riders",
     title: "No riders available",
-    detail: "A request may need another try when riders are unavailable.",
+    detail: "Please try again shortly.",
     icon: "bike",
   },
   {
     id: "matched",
     label: "Matched",
     title: "A rider is matched",
-    detail: "Your rider and pickup details would appear here.",
+    detail: "Your rider is getting ready for pickup.",
     icon: "user",
   },
   {
     id: "transit",
     label: "On the way",
     title: "Your parcel is on the way",
-    detail: "Follow each stage of the delivery journey in one place.",
+    detail: "Your rider is on the way to the destination.",
     icon: "package",
+  },
+  {
+    id: "completed",
+    label: "Delivered",
+    title: "Your parcel has been delivered",
+    detail: "Your delivery is complete.",
+    icon: "checkCircle",
   },
 ] as const satisfies readonly {
   id: string;
@@ -52,17 +71,72 @@ const scenes = [
   icon: RoutelyIconName;
 }[];
 
-export function DeliveryJourneyScreen(): ReactElement {
+const simulatedStages = ["finding", "matched", "transit", "completed"] as const;
+const simulationIntervalMs = 5000;
+
+export function DeliveryJourneyScreen({
+  onExit,
+}: {
+  onExit?: () => void;
+} = {}): ReactElement {
   const router = useRouter();
+  const navigation = useNavigation();
+  const { preview, clearPreview } = useDeliveryPreview();
   const { mode } = useAppearance();
   const accent = designTokens.appearance[mode];
   const insets = useSafeAreaInsets();
   const [current, setCurrent] = useState<(typeof scenes)[number]>(scenes[0]);
+  const [autoPlay, setAutoPlay] = useState(preview !== null);
+  const stageIndex = simulatedStages.findIndex((stage) => stage === current.id);
+  const canAdvance = stageIndex >= 0 && stageIndex < simulatedStages.length - 1;
 
-  function exit() {
-    if (router.canGoBack()) router.back();
+  const exit = useCallback(() => {
+    setAutoPlay(false);
+    clearPreview();
+    if (onExit) onExit();
+    else if (router.canGoBack()) router.back();
     else router.replace("/send-package");
-  }
+  }, [clearPreview, onExit, router]);
+  const exitRef = useRef(exit);
+  exitRef.current = exit;
+
+  useEffect(
+    () =>
+      navigation.addListener("blur", () => {
+        setAutoPlay(false);
+        clearPreview();
+      }),
+    [clearPreview, navigation],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+        exitRef.current();
+        return true;
+      });
+      return () => {
+        subscription.remove();
+        setAutoPlay(false);
+      };
+    }, []),
+  );
+
+  const advance = useCallback(() => {
+    const nextId = simulatedStages[stageIndex + 1];
+    const next = scenes.find((scene) => scene.id === nextId);
+    if (next) setCurrent(next);
+  }, [stageIndex]);
+
+  useEffect(() => {
+    if (!preview || !autoPlay || !canAdvance) return;
+    const timer = setTimeout(advance, simulationIntervalMs);
+    return () => clearTimeout(timer);
+  }, [advance, autoPlay, canAdvance, preview]);
+
+  useEffect(() => {
+    if (!canAdvance) setAutoPlay(false);
+  }, [canAdvance]);
 
   return (
     <View style={styles.page}>
@@ -90,42 +164,45 @@ export function DeliveryJourneyScreen(): ReactElement {
         style={styles.scroll}
       >
         <PageContainer maxWidth={componentSizes.appShellMaxWidth}>
+          <Text style={styles.intro}>Demo • Example prices. No booking or live tracking.</Text>
           <Text style={styles.eyebrow}>YOUR DELIVERY JOURNEY</Text>
           <Text accessibilityRole="header" style={styles.title}>
             Every step,{"\n"}in the know.
           </Text>
-          <Text style={styles.intro}>
-            Explore example states. No delivery has been booked or tracked.
-          </Text>
 
-          <View style={styles.sceneOptions}>
-            {scenes.map((item) => {
-              const selected = item.id === current.id;
-              return (
-                <Pressable
-                  accessibilityLabel={`Example state: ${item.label}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  aria-pressed={selected}
-                  key={item.id}
-                  onPress={() => setCurrent(item)}
-                  style={[styles.sceneOption, selected && { backgroundColor: accent.primary }]}
-                >
-                  <Text
-                    style={[
-                      styles.sceneText,
-                      selected && {
-                        color: accent.onPrimary,
-                        fontFamily: getFontFamily("semibold"),
-                      },
-                    ]}
+          {!preview ? (
+            <View style={styles.sceneOptions}>
+              {scenes.map((item) => {
+                const selected = item.id === current.id;
+                return (
+                  <Pressable
+                    accessibilityLabel={`Example state: ${item.label}`}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    aria-pressed={selected}
+                    key={item.id}
+                    onPress={() => {
+                      setAutoPlay(false);
+                      setCurrent(item);
+                    }}
+                    style={[styles.sceneOption, selected && { backgroundColor: accent.primary }]}
                   >
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+                    <Text
+                      style={[
+                        styles.sceneText,
+                        selected && {
+                          color: accent.onPrimary,
+                          fontFamily: getFontFamily("semibold"),
+                        },
+                      ]}
+                    >
+                      {item.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
 
           <View style={[styles.statusCard, { backgroundColor: accent.primary }]}>
             <View style={styles.statusTop}>
@@ -145,6 +222,7 @@ export function DeliveryJourneyScreen(): ReactElement {
               />
             </View>
             <Text
+              accessibilityLiveRegion="polite"
               accessibilityRole="header"
               style={[styles.statusTitle, { color: accent.onPrimary }]}
             >
@@ -154,6 +232,40 @@ export function DeliveryJourneyScreen(): ReactElement {
               {current.detail}
             </Text>
           </View>
+
+          {preview ? (
+            <>
+              <View style={styles.simulationActions}>
+                <RoutelyButton
+                  disabled={!canAdvance}
+                  fullWidth
+                  label="Next update"
+                  onPress={() => {
+                    setAutoPlay(false);
+                    advance();
+                  }}
+                />
+                <RoutelyButton
+                  disabled={!canAdvance}
+                  fullWidth
+                  label={autoPlay ? "Pause updates" : "Play updates"}
+                  onPress={() => setAutoPlay((playing) => !playing)}
+                  variant="secondary"
+                />
+              </View>
+              <View style={styles.card}>
+                <Text accessibilityRole="header" style={styles.cardTitle}>
+                  Delivery details
+                </Text>
+                <Text style={styles.bodyText}>Pickup: {preview.pickup}</Text>
+                <Text style={styles.bodyText}>Drop-off: {preview.dropoff}</Text>
+                <Text style={styles.bodyText}>Package: {preview.description}</Text>
+                <Text style={styles.bodyText}>
+                  Price: {formatExamplePrice(preview.examplePrice)}
+                </Text>
+              </View>
+            </>
+          ) : null}
 
           {current.id === "finding" || current.id === "unavailable" ? (
             <View style={styles.card}>
@@ -165,13 +277,13 @@ export function DeliveryJourneyScreen(): ReactElement {
                   <Text style={styles.cardTitle}>
                     {current.id === "finding" ? "Looking nearby" : "When no rider is found"}
                   </Text>
-                  <Text style={styles.cardSubtitle}>Illustrative experience</Text>
+                  <Text style={styles.cardSubtitle}>Delivery update</Text>
                 </View>
               </View>
               <Text style={styles.bodyText}>
                 {current.id === "finding"
-                  ? "Routely would search for available riders after a delivery request is placed."
-                  : "This example shows the empty state. There is no live rider availability to check yet."}
+                  ? "We're looking for a rider nearby."
+                  : "Please try again when riders are available."}
               </Text>
             </View>
           ) : (
@@ -183,13 +295,11 @@ export function DeliveryJourneyScreen(): ReactElement {
                   </View>
                   <View style={styles.flex}>
                     <Text style={styles.cardTitle}>Your rider</Text>
-                    <Text style={styles.cardSubtitle}>Rider details are not connected</Text>
+                    <Text style={styles.cardSubtitle}>
+                      {preview ? preview.riderName : "Tunde A."} • Demo rider
+                    </Text>
                   </View>
                 </View>
-                <View style={styles.divider} />
-                <Text style={styles.bodyText}>
-                  A rider profile and delivery details would appear after a real assignment.
-                </Text>
               </View>
               <View style={styles.card}>
                 <View style={styles.mapRow}>
@@ -201,12 +311,10 @@ export function DeliveryJourneyScreen(): ReactElement {
                   />
                   <View style={styles.flex}>
                     <Text style={styles.cardTitle}>Delivery progress</Text>
-                    <Text style={styles.bodyText}>
-                      Example route only. Location and tracking are not connected.
-                    </Text>
+                    <Text style={styles.bodyText}>Illustrative map, not a live route.</Text>
                   </View>
                 </View>
-                {current.id === "transit" ? (
+                {current.id === "transit" || current.id === "completed" ? (
                   <View style={styles.timeline}>
                     {["Request placed", "Rider matched", "On the way", "Delivered"].map(
                       (item, index) => (
@@ -214,32 +322,31 @@ export function DeliveryJourneyScreen(): ReactElement {
                           <View
                             style={[
                               styles.timelineDot,
-                              { backgroundColor: index <= 2 ? accent.primary : colors.border },
+                              {
+                                backgroundColor:
+                                  index <= (current.id === "completed" ? 3 : 2)
+                                    ? accent.primary
+                                    : colors.border,
+                              },
                             ]}
                           />
                           <Text
-                            style={[styles.timelineText, index === 2 && styles.currentTimeline]}
+                            style={[
+                              styles.timelineText,
+                              index === (current.id === "completed" ? 3 : 2) &&
+                                styles.currentTimeline,
+                            ]}
                           >
                             {item}
                           </Text>
                         </View>
                       ),
                     )}
-                    <Text style={styles.cardSubtitle}>
-                      These stages are examples, not delivery events.
-                    </Text>
                   </View>
                 ) : null}
               </View>
             </>
           )}
-
-          <View style={styles.notice}>
-            <RoutelyIcon color={colors.forest} name="shield" />
-            <Text style={styles.noticeText}>
-              Examples only. No request has been sent and no rider or delivery is being tracked.
-            </Text>
-          </View>
         </PageContainer>
       </ScrollView>
     </View>
@@ -275,7 +382,7 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   intro: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.label,
     lineHeight: typography.lineHeights.supporting,
@@ -285,20 +392,23 @@ const styles = StyleSheet.create({
     backgroundColor: colors.container,
     borderRadius: radius.lg,
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: spacing.xs,
     marginTop: spacing.lg,
     padding: spacing.xs,
   },
+  simulationActions: { gap: spacing.sm, marginTop: spacing.md },
   sceneOption: {
     alignItems: "center",
     borderRadius: radius.md,
     flex: 1,
+    flexBasis: "30%",
     justifyContent: "center",
     minHeight: componentSizes.touchTarget,
     paddingHorizontal: spacing.xs,
   },
   sceneText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.caption,
     textAlign: "center",
@@ -361,13 +471,13 @@ const styles = StyleSheet.create({
     lineHeight: typography.lineHeights.cardHeading,
   },
   cardSubtitle: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.caption,
     lineHeight: typography.lineHeights.footnote,
   },
   bodyText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("regular"),
     fontSize: typography.sizes.label,
     lineHeight: typography.lineHeights.supporting,
@@ -387,7 +497,7 @@ const styles = StyleSheet.create({
     width: componentSizes.innerDot,
   },
   timelineText: {
-    color: colors.muted,
+    color: designTokens.textRoles.secondary,
     fontFamily: getFontFamily("medium"),
     fontSize: typography.sizes.label,
   },

@@ -8,24 +8,25 @@
    The current slide is saved so an interrupted introduction resumes where it stopped.
 3. Completing the slides opens the existing general Routely welcome screen. Get started opens
    `/select-experience`.
-4. Selecting Customer, Rider, Owner, or Agent opens the shared `/login/[role]` screen. After a
-   successful or restored Entry login, the general slides are shown again if at least seven days
-   have elapsed since they were last completed. Completing them returns to the account-status stop.
-5. Create an account opens the existing role welcome and introductory onboarding flow, or account
-   access when that introduction is complete. Introductory completion remains separate per role.
-6. Account access continues to use the destination app's existing sign-up handoff where available.
-   The selected experience is only a preference and does not grant role membership or permissions.
+4. Selecting Customer, Rider, Owner, or Agent stores a local preference only. Signed-out users
+   continue to the shared `/login/[role]` screen; an authenticated user can open only a workspace
+   for which M002 returns an active membership.
+5. Registration verifies a phone through Supabase Auth OTP. M002 provisions Customer membership
+   during Auth identity synchronization. After the authenticated profile and access are loaded,
+   Rider or Owner can submit a request to M002; the response remains pending until separately
+   approved. The forward request migration checks the current Auth phone and `phone_confirmed_at`
+   server-side; OTP verification or a client-side check is not authorization. That migration and its
+   SQL test remain unverified in PostgreSQL. The verification read and request insert are not
+   serialized against a concurrent Auth phone change. OTP verification and a membership request do
+   not grant approval or staff permissions.
+6. First-launch introductions, authentication, and account onboarding are separate states. Completing
+   an introduction does not imply that account onboarding or verification is complete.
 
 ## Browser testing
 
-With the Entry and four dashboard development servers running on localhost ports 8080–8084,
-the login screen offers an opt-in **Test mode**. Phone or email and password may be arbitrary or
-empty; **Test log in** opens the selected dashboard preview without validating, sending or storing
-those details. Do not enter real credentials. Real sign-in remains available with test mode off.
-The account-access screen also offers **Open dashboard preview** after role onboarding.
-These controls are available only in Expo development on the web and do not create an account,
-session, role or permissions. Each app must be running separately; this shortcut is not a native
-app handoff. Rider and Owner dashboards contain illustrative examples, not live operations.
+The Entry account login has no test-mode bypass. Development preview routes remain separate
+from `/account` and `/workspace/[role]`; they are not used as authenticated or authorized app
+experiences. No test credential, simulated account, or sample delivery grants access.
 
 ## Combined Android demo
 
@@ -50,21 +51,30 @@ workspace packages and dashboard source files even though it builds only the Ent
 
 - Entry preferences are selection/progress only; they do not represent account identity, role
   membership, authentication, verification, approval, permission, or operational eligibility.
-- Rider login hands off to `routely-rider:///login` (native) or the configured Rider browser login
-  URL. Rider account creation continues to hand off to `routely-rider:///auth/phone` or its browser
-  equivalent.
-- The Rider phone-entry route restores an existing local Supabase session and sends it to the
-  account-status stop; it does not treat the session as Rider approval.
-- Customer and Owner account authentication is not configured. Their account buttons explain this
-  and do not create an account.
+- Entry restores its Supabase session at startup. A signed-in session is not sufficient for a
+  workspace: account profile and access must load from `get_my_profile()` and `get_my_access()`.
+- Login supports the existing phone/email password helper. Registration requests and verifies an
+  OTP through Supabase Auth. The current registration flow collects only a phone number; profile
+  completion and email verification are not implemented.
+- M002 creates the Customer membership during Auth identity synchronization. Selecting Rider or
+  Motorcycle Owner does not grant membership. The role-request RPC now checks the authenticated
+  user's current `auth.users.phone` and `phone_confirmed_at` server-side before creating either
+  pending request; the client contact check is UX only. This forward migration and its SQL suite
+  have not been PostgreSQL-runtime-verified. The Auth verification check is not serialized against
+  a simultaneous phone update. Only active memberships returned by M002 open those workspace
+  foundations.
+- No request-specific gateway rate limit is established in the repository. Gateway-level throttling
+  remains a separate operational follow-up; database uniqueness continues to prevent duplicate live
+  membership requests without discarding rejected or revoked history.
+- `get_my_access()` exposes approved and pending role codes, not rejected or suspended membership
+  history. Entry reports only the states the function returns and does not infer a rejection.
 - Agent account access is controlled by operations. Selecting Agent never provisions an account.
-- Destination apps own session restoration and trusted account checks. The independent app sandboxes
-  do not share session storage with the entry app, and a common profile/status API is not configured.
-  Entry authentication therefore stops at a non-authorizing account-status screen rather than
-  granting access or transferring credentials to a destination app.
+- An Agent workspace shell is available only when M002 returns an active Agent staff membership;
+  it exposes no operational controls or permissions. Admin, Operations, and Partner access are not
+  exposed through public role selection.
 - Dashboard preview links open local development previews only, not authorized account access.
-- No registration, identity verification, operational approval, or backend business flow is created
-  by this first-launch implementation.
+- Booking, quotation, delivery, dispatch, verification decisions, payments, custody, tracking, and
+  settlements remain unavailable; no success or sample business result is shown as real data.
 
 ## Persistence
 

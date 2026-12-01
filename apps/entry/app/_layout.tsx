@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import {
+  AppShell,
   AppearanceFrame,
   AppearanceProvider,
+  useAppearance,
   useRoutelyFonts,
   WebBaseStyles,
 } from "@routely/ui-mobile";
@@ -17,11 +19,33 @@ import {
 } from "../src/features/first-launch/storage";
 import { SplashScreen } from "../src/features/first-launch/splash-screen";
 import { isDemoApk } from "../src/features/first-launch/demo";
+import { EntryAuthProvider, useEntryAuth } from "../src/features/auth/auth-context";
+import { DeliveryPreviewProvider } from "../../customer/src/features/delivery-journey/delivery-preview";
+import { RiderDeliveryDemoProvider } from "../../rider/src/features/active-delivery/rider-delivery-demo";
 
 type StartupState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "ready"; preferences: EntryPreferences };
+
+function EntryStatusBar({ riderDemo }: { riderDemo: boolean }) {
+  const { mode } = useAppearance();
+  return <StatusBar style={riderDemo && mode === "emerald" ? "light" : "dark"} />;
+}
+
+function EntryNavigation() {
+  const { state } = useEntryAuth();
+  if (state.status === "loading" || state.status === "account-loading") {
+    return (
+      <AppShell
+        appName="Routely"
+        description="Restoring your account and access."
+        status="loading"
+      />
+    );
+  }
+  return <Stack screenOptions={{ headerShown: false }} />;
+}
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : "Routely could not finish initialization.";
@@ -100,17 +124,27 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <WebBaseStyles />
-      <StatusBar style="dark" />
-      <EntryPreferencesProvider initialPreferences={startup.preferences}>
-        <AppearanceProvider appName="entry">
-          <AppearanceFrame
-            accentBackground={isDemoApk && pathname === "/demo/rider"}
-            showSwitch={!previewHasHeader}
-          >
-            <Stack screenOptions={{ headerShown: false }} />
-          </AppearanceFrame>
-        </AppearanceProvider>
-      </EntryPreferencesProvider>
+      <EntryAuthProvider>
+        <EntryPreferencesProvider initialPreferences={startup.preferences}>
+          <AppearanceProvider appName="entry">
+            <DeliveryPreviewProvider>
+              <RiderDeliveryDemoProvider>
+                <EntryStatusBar riderDemo={isDemoApk && pathname === "/demo/rider"} />
+                <AppearanceFrame
+                  accentBackground={isDemoApk && pathname === "/demo/rider"}
+                  showSwitch={
+                    !previewHasHeader &&
+                    !pathname.startsWith("/login/") &&
+                    !pathname.startsWith("/access/")
+                  }
+                >
+                  <EntryNavigation />
+                </AppearanceFrame>
+              </RiderDeliveryDemoProvider>
+            </DeliveryPreviewProvider>
+          </AppearanceProvider>
+        </EntryPreferencesProvider>
+      </EntryAuthProvider>
     </SafeAreaProvider>
   );
 }

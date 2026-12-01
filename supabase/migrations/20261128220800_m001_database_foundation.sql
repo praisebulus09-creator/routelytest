@@ -12,12 +12,15 @@
 -- with the platform's default grants. The owner also needs BYPASSRLS (or superuser) to insert and
 -- maintain rows in the FORCE-RLS tables created here, because no RLS policies exist.
 --
--- TRANSACTION HANDLING. This file has no explicit BEGIN/COMMIT. The Supabase CLI source on its main
--- branch (apps/cli/src/command-internal/migration-apply.ts) runs a file's statements in one implicit
--- transaction together with the supabase_migrations.schema_migrations insert, so the body and its
--- history row commit or roll back together; a file containing its own BEGIN/COMMIT is instead run
--- statement by statement with the history row written afterwards. Running this file with plain psql
--- is not atomic unless `--single-transaction` is used.
+-- TRANSACTION HANDLING. This file has no explicit BEGIN/COMMIT. The pinned Supabase CLI release
+-- (v3.4.0; source: apps/cli/src/command-internal/migration-apply.ts at that tag, execMigrationBatch)
+-- batches a file's statements in one implicit transaction together with the
+-- supabase_migrations.schema_migrations insert, so the body and its history row commit or roll back
+-- together. Only statements that cannot run in a transaction (CREATE INDEX CONCURRENTLY, VACUUM,
+-- ALTER SYSTEM, CLUSTER and similar) are run standalone; this file contains none. A file starting
+-- `-- pg-delta: transaction=false` is run statement by statement. Re-verify against the exact
+-- release whenever the pinned CLI version changes. Running this file with plain psql is not atomic
+-- unless `--single-transaction` is used.
 --
 -- SCOPE OF PRIVILEGE CHANGES. This migration changes only Routely-owned schemas (core, fleet,
 -- dispatch, finance, ops, audit, private) and Routely roles. It does not run ALTER DEFAULT PRIVILEGES

@@ -159,7 +159,7 @@ function NotificationCard({
           ) : (
             <Text
               style={{
-                color: colors.muted,
+                color: designTokens.textRoles.secondary,
                 fontFamily: getFontFamily("medium"),
                 fontSize: typography.sizes.caption,
               }}
@@ -193,7 +193,7 @@ function NotificationCard({
         {notification.unread ? (
           <Text
             style={{
-              color: colors.muted,
+              color: designTokens.textRoles.secondary,
               fontFamily: getFontFamily("medium"),
               fontSize: typography.sizes.caption,
               marginTop: spacing.sm,
@@ -451,7 +451,6 @@ export function NotificationsScreen(): ReactElement {
                       color: selected ? accent.onPrimary : colors.forest,
                       fontFamily: getFontFamily("semibold"),
                       fontSize: typography.sizes.caption,
-                      opacity: selected ? 0.8 : 0.65,
                     }}
                   >
                     {count}
@@ -483,7 +482,7 @@ export function NotificationsScreen(): ReactElement {
               </Text>
               <Text
                 style={{
-                  color: colors.muted,
+                  color: designTokens.textRoles.secondary,
                   fontFamily: getFontFamily("regular"),
                   fontSize: typography.sizes.caption,
                   marginTop: spacing.xs,
@@ -609,7 +608,7 @@ export function NotificationsScreen(): ReactElement {
 
           <Text
             style={{
-              color: colors.muted,
+              color: designTokens.textRoles.secondary,
               fontFamily: getFontFamily("regular"),
               fontSize: typography.sizes.caption,
               lineHeight: typography.lineHeights.supporting,

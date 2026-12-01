@@ -1,5 +1,10 @@
 # Routely Design System Foundation
 
+**Status:** The current repository bundles and applies Poppins. The approved brand direction names
+Manrope as the primary font, so the current implementation and approved direction do not match.
+This document records the existing Poppins assets and usage; it does not resolve or authorize a
+typography change. Reconcile the design decision and implementation before claiming alignment.
+
 ## Shared sources
 
 - `packages/design-tokens/src/index.ts` is the canonical source for approved colors, typography,
@@ -16,9 +21,7 @@
 Platform UI remains separate; application code must not duplicate brand values or replace these
 shared foundations with app-specific styling.
 
-The shared mobile login uses Google's pre-approved light icon buttons from its
-[sign-in branding assets](https://developers.google.com/identity/branding-guidelines), bundled
-locally for Android, iOS, and web. Icon-only actions retain accessible labels and touch targets.
+Icon-only actions retain accessible labels and touch targets.
 The Rider dashboard uses original local vector illustrations for its quick-action cards and a
 user-supplied illustration for its delivery-request placeholder; functional controls continue to use
 the shared Lucide icon registry. The dashboard's request card opens the details preview; request
@@ -36,16 +39,20 @@ shown while verification status is unknown, not as confirmation that a rider is 
 The dashboard's example rider portrait is cropped from the supplied design reference; it is not the
 signed-in rider's photo.
 The Rider request-details preview uses the same pickup and drop-off values as the dashboard card.
-Its accept button is disabled until dispatch and rider eligibility checks are connected.
+It reuses the active-delivery schematic to illustrate a rider-to-pickup-to-drop-off route; it is not
+a live map or the actual route for the request. Its request summary follows the selected appearance.
+Its accept button starts a local mock journey only in development or the guarded demo app;
+real acceptance remains unavailable until dispatch and rider eligibility checks are connected.
 The dashboard's Need a bike card follows the New Request card's layout, uses the selected appearance
 as its background, and appears before Recent activity. It links to sample motorcycle options and a
 three-step bike-preference design preview.
-The signup link is development-only; selections are not saved, listings are not live, and bike requests
+The bike-preference preview is development-only; selections are not saved, listings are not live, and bike requests
 and financing are unavailable. The bike options cards and details gallery use generated illustrations,
 shared across the sample listings and labeled as examples rather than inventory photographs.
 The Delivery requests quick action opens an inbox with three illustrative offers and matching detail
 views. Viewing details and returning to the request inbox are available; requests and estimates are
-not live, no pricing rules are implied, and acceptance remains disabled.
+not live and no pricing rules are implied. Demo acceptance carries the selected mock route and
+earnings through local pickup and completion stages without creating a real assignment.
 The Rider Deliveries preview separates an illustrative current delivery from illustrative history;
 history cards open matching sample delivery details, without inventing event history or cancellation
 reasons. Its Home, Deliveries, Earnings and Profile tabs share the dashboard navigation. The Earnings preview uses
@@ -91,6 +98,8 @@ guidance, rider offers and counteroffer messages are illustrative; pricing, uplo
 assignment and booking services are not connected.
 The Customer delivery journey uses appearance-aware status cards and a schematic map for its
 selectable example states; these are not real rider assignments, locations or delivery events.
+Shared mobile form inputs use the login field's 14-point Poppins text and muted placeholder treatment,
+keeping placeholder text proportional to their labels in the Customer and Rider experiences.
 The active-delivery preview uses a schematic route illustration, not a geographically accurate or
 live map. Sample stop instructions and masked contacts, proof and support sections are shown for
 design review. Its selectable journey stages change the illustrated marker and presentation only.
@@ -103,15 +112,20 @@ app icon; use only the approved dispatch-inspired symbol when a dedicated symbol
 
 ## Visual conventions
 
-- Poppins is the only interface typeface. Use the shared 400, 500, 600, and 700 weights; Expo
+- Poppins is the interface typeface. Use the shared 400, 500, 600, and 700 weights; Expo
   screens wait for those local font assets before showing the final interface, and Next.js loads
-  them through the shared web stylesheet.
+  them through the shared web stylesheet. As an approved exception, login and signup headings use
+  a platform-provided script style; its appearance varies by platform and needs native review.
 - Keep white as the primary page and card surface and use grey for grouping. Lime is the default
   primary-action accent; users can switch to emerald. Use charcoal on lime and white on emerald.
-- Selectable role cards alternate the active accent and white surfaces; equal card sizing and a
-  selection indicator keep the role choices consistent and easy to scan.
+- Role cards alternate the current appearance color and white; the selected card has a contrasting
+  border and filled radio indicator. Each card shows its role name and description, uses a dashed
+  focus border, and grows with its content instead of fixing its height. A brief whole-card scale
+  pulse confirms a new selection; it is suppressed when reduced motion is enabled.
 - Use charcoal or emerald for small supporting text when needed to preserve 4.5:1 contrast; the
-  approved muted color does not reach that threshold on white.
+  approved muted color does not reach that threshold on white. `textRoles.secondary` supplies
+  emerald for supporting text on white, background, container, and lime surfaces; use white on
+  emerald surfaces instead.
 - Use the shared spacing and radius scales. Prefer one focused surface over multiple nested cards.
 - Use the shared motion durations for subtle transitions and respect reduced-motion preferences when
   adding larger or continuous animations.
@@ -131,8 +145,21 @@ Next.js applications load the same local font files through `@routely/ui-web/sty
 remote font request is required. `designTokens.typography.styles` defines the display, page,
 section, card, body, secondary, label, caption, button, navigation, and numeric hierarchy.
 Shared buttons use pill-shaped primary/destructive variants, inset secondary variants, visible
-keyboard focus, disabled/loading feedback, and tokenized geometry. Shared radius tokens define
-inputs, cards, panels, and icon containers.
+keyboard focus, disabled/loading feedback, and tokenized geometry. Disabled buttons default to a
+neutral surface and dashed border rather than fading the label; the optional accent treatment retains
+the dashed border and requires a visible unavailable label. They remain non-interactive. Shared
+radius tokens define inputs, cards, panels, and icon containers.
+Full-width shared buttons use 20-unit trailing icons; compact buttons retain 16-unit icons.
+The login button and decorative accent shapes follow the selected appearance, with matching
+grey-green identity and password fields on white. Its identity field accepts a phone number or
+email; the muted identity placeholder uses a translucent charcoal for legibility. The login
+heading uses the display scale and the signup link sits at the bottom when space permits.
+Its reference-inspired artwork and script heading do not change authentication, registration, or
+the availability notices.
+Focused shared buttons show a contrasting border, and disabled secondary buttons use a white
+surface with a dashed border. Shared fields use an 8-unit gap between their labels, inputs,
+and validation messages. The Customer dashboard marks the active navigation item with an
+appearance-coloured icon surface as well as a heavier label.
 
 ## Appearance modes
 

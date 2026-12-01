@@ -54,17 +54,16 @@ export function DashboardNavigation({
               justifyContent: "center",
               minHeight: componentSizes.touchTarget,
               minWidth: componentSizes.touchTarget,
-              opacity: selected ? 1 : 0.5,
             }}
           >
             <RoutelyIcon
-              color={selected ? colors.charcoal : colors.muted}
+              color={selected ? colors.charcoal : designTokens.textRoles.secondary}
               name={item.icon}
               size={componentSizes.iconSmall + 4}
             />
             <Text
               style={{
-                color: selected ? colors.charcoal : colors.muted,
+                color: selected ? colors.charcoal : designTokens.textRoles.secondary,
                 fontFamily: getFontFamily(selected ? "semibold" : "medium"),
                 fontSize: typography.sizes.caption,
               }}
