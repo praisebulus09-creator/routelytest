@@ -16,9 +16,9 @@
    Rider or Owner can submit a request to M002; the response remains pending until separately
    approved. The forward request migration checks the current Auth phone and `phone_confirmed_at`
    server-side; OTP verification or a client-side check is not authorization. That migration and its
-   SQL test remain unverified in PostgreSQL. The verification read and request insert are not
-   serialized against a concurrent Auth phone change. OTP verification and a membership request do
-   not grant approval or staff permissions.
+   SQL test passed in the PostgreSQL 17.12 database-security workflow. The verification read and
+   request insert are not serialized against a concurrent Auth phone change. OTP verification and
+   a membership request do not grant approval or staff permissions.
 6. First-launch introductions, authentication, and account onboarding are separate states. Completing
    an introduction does not imply that account onboarding or verification is complete.
 
@@ -73,8 +73,10 @@ workspace packages and dashboard source files even though it builds only the Ent
   it exposes no operational controls or permissions. Admin, Operations, and Partner access are not
   exposed through public role selection.
 - Dashboard preview links open local development previews only, not authorized account access.
-- Booking, quotation, delivery, dispatch, verification decisions, payments, custody, tracking, and
-  settlements remain unavailable; no success or sample business result is shown as real data.
+- Customer quotation requests use the M004 RPC and currently return an unavailable reason because
+  approved pricing values and a trusted route-distance source are not configured. No price is
+  fabricated and address or parcel inputs are not persisted. Booking, delivery creation, dispatch,
+  verification decisions, payments, custody, tracking, and settlements remain unavailable.
 
 ## Persistence
 

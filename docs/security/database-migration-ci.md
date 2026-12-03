@@ -1,6 +1,6 @@
 # Database migration security CI
 
-Historical evidence: GitHub Actions run `46276853625` at commit `1de1ac6f1bf59bf200c338bf897e330e721db3dd` passed the M001 and baseline M002 SQL suites on an isolated disposable CI database using PostgreSQL 17.12 and Supabase CLI 3.4.0. The baseline M002 suite had 20 checks. The current workflow and test define 21 required checks; the added `m002_verified_phone_role_requests` check and `20261201123000_m002_verified_phone_role_requests.sql` were not part of that run and remain unverified by PostgreSQL runtime execution. The current uncommitted worktree is not represented by the historical run. Repository and CI evidence do not establish whether these migrations have been applied to a hosted project.
+Historical evidence: GitHub Actions run `47004077497` for commit `291a8190a52cec1dd996c19fcc3dceace1ada21c` passed the M001/M002/M003 SQL suites and M003 separate-session concurrency tests on PostgreSQL 17.12. The current uncommitted M004 migration, SQL suite, and concurrency runner are not represented by that run and have not yet executed on PostgreSQL. Repository and CI evidence do not establish whether any migration has been applied to a hosted project.
 
 ## What it does
 
@@ -15,9 +15,10 @@ Historical evidence: GitHub Actions run `46276853625` at commit `1de1ac6f1bf59bf
 3. Runs `supabase start`, which creates a disposable local stack in Docker and applies
    `supabase/migrations` in filename order. The CLI bundles the PostgreSQL image
    `supabase/postgres:17.12.0.002` (read from the v3.4.0 source; `[db] major_version = 17` selects it).
-4. Checks the server reports PostgreSQL 17.12, that `supabase_migrations.schema_migrations` exists, and that the
-   applied migration versions equal the files. (No server-address diagnostic is used: the address the server sees
-   behind Docker port forwarding does not prove locality; locality comes from the fixed URL above.)
+4. Checks the server reports PostgreSQL 17.12. The workflow then verifies exact applied migration versions at the
+   M001, M002, and M003 snapshots and checks all migration files against the complete chain before M004 tests.
+   (No server-address diagnostic is used: the address the server sees behind Docker port forwarding does not prove
+   locality; locality comes from the fixed URL above.)
 5. Runs `supabase/tests/m001_foundation_verification.sql` with `routely.verify_mode=supabase`
    through `psql` (`ON_ERROR_STOP=1`) against `127.0.0.1:54322`. Any SQL error or failed assertion fails the job.
 6. Evaluates the machine-readable results. The test prints `ROUTELY_CHECK|<id>|PASS` for every check. The workflow
@@ -30,7 +31,13 @@ Historical evidence: GitHub Actions run `46276853625` at commit `1de1ac6f1bf59bf
    Since `supabase start` applies migration files in filename order, this test runs after M001, M002, and the
    `20261201123000_m002_verified_phone_role_requests.sql` follow-up have all been applied. See "M002 verification"
    below.
-8. Always stops and removes the local stack (`supabase stop --no-backup`).
+8. Resets to the M003-only snapshot (`20261202150000`), checks that exactly M001, M002, the verified-phone
+   follow-up, and M003 are applied, then runs the M003 dispatch SQL and separate-session concurrency suites.
+9. Resets again to the complete migration chain, confirms every migration file is applied, then runs the M004
+   quotation SQL and separate-session concurrency suites. These cover RLS/grant denial, admin authorization,
+   audit atomicity, price/version/expiry checks, duplicate idempotency, and concurrent membership revocation.
+   Each runner requires exactly one PASS line per expected check and rejects unexpected results.
+10. Always stops and removes the local stack (`supabase stop --no-backup`).
 
 The verification includes a check that every function in `core`, `fleet`, `dispatch`, `finance`, `ops`,
 `audit` and `private` is not executable by PUBLIC, `anon`, `authenticated` or `service_role`. There is no
@@ -57,9 +64,12 @@ ownership also fail (rather than skip) in `supabase` mode if the session lacks t
 - Behaviour of the verification's `SET ROLE` section and the negative tests for `anon`, `authenticated` and
   `service_role` was verified for M001 by run `46260748274`; baseline M002 role tests also passed in run
   `46276853625` (the schema-owner negative test uses a temporary `GRANT ... WITH SET TRUE`, reverted and asserted via
-  `pg_auth_members`). Neither run verifies the later verified-phone migration or its added test. Because skips fail in `supabase` mode, an environment difference shows up
-  as a failed job, not a silent pass.
+  `pg_auth_members`). The later full workflow run `47004077497` also verified the phone follow-up, M003 SQL, and M003
+  concurrency tests. Because skips fail in `supabase` mode, an environment difference shows up as a failed job, not a
+  silent pass.
 - It does not apply migrations to production.
+- The M004 checks are present in the current worktree but have no runtime result until this exact
+  migration/test revision completes the workflow on PostgreSQL 17.12.
 
 ## M002 verification
 
@@ -95,9 +105,9 @@ session); concurrency between the follow-up's Auth phone-verification read and m
 under the real GoTrue service (the test inserts into `auth.users` directly); real signed Auth/PostgREST integration;
 the independent audit sink (not implemented). Guard branches that the current catalogue cannot reach through the
 public commands (for example suspending a last administrator by a non-administrator) are defence in depth and are
-not exercised. The baseline M002 assertions passed in historical run `46276853625`. The current 21-check list,
-including `m002_verified_phone_role_requests`, has not been run as a whole; no runtime pass is recorded for the
-phone-specific assertions or forward migration.
+not exercised. The complete 21-check M002 suite, including `m002_verified_phone_role_requests`, passed as part of
+historical workflow run `47004077497`. Its SQL run does not resolve the concurrent Auth phone-verification read and
+membership-insertion limitation.
 
 ## M002 rollback and production recovery
 
@@ -118,6 +128,21 @@ Its preflight checks the existing function owner's `auth` schema usage and SELEC
 are not serialized against a concurrent phone-verification update. A disposable CI pass would not prove real
 GoTrue/PostgREST behavior or resolve the concurrency limitation; separate PostgreSQL 17 concurrent-session and
 Auth integration tests remain required.
+
+## M004 quotation verification
+
+The current M004 tests are designed to run after the full migration chain on the pinned local
+PostgreSQL 17.12 stack. The SQL suite checks owner/RLS/grants, empty-search-path SECURITY DEFINER
+boundaries, active administrator authorization, no seeded prices, fail-closed customer responses,
+NGN kobo rounding, HMAC idempotency, immutable snapshots, customer ownership, quote expiry and
+supersession, and transactional coupling to the M002 audit/export outbox. A test-only failing outbox
+trigger verifies rollback of the quotation, audit row, and idempotency record.
+
+The separate-session runner must observe PostgreSQL lock waits before it reports success: identical
+concurrent keys return one quotation ID and one quote row; a concurrent customer-membership revocation
+blocks the issuance transaction and causes the stale authorization attempt to fail with SQLSTATE
+`42501`. These are required tests, not evidence that they have passed. Even a successful local CI run
+will not approve a maps vendor, create pricing configuration, test hosted Supabase, or enable booking.
 
 ## M001 transaction behaviour
 

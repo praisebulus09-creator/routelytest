@@ -3,6 +3,8 @@ import { ScrollView, Text, View } from "react-native";
 import { AppHeader, PageContainer, RoutelySurface } from "@routely/ui-mobile";
 import { designTokens, getFontFamily } from "@routely/design-tokens";
 import type { RoutelyAccountProfile } from "@routely/api";
+import { CustomerDeliveryHistory } from "../deliveries/customer-delivery-history";
+import { DeliveryRequestDraft } from "../deliveries/delivery-request-draft";
 
 const { colors, spacing, typography } = designTokens;
 
@@ -14,12 +16,9 @@ const experienceContent: Record<
 > = {
   customer: {
     title: "Customer",
-    description: "Your customer workspace is connected to your Routely account.",
-    areas: [
-      { title: "Send a delivery", status: "Booking and quotations are not available yet." },
-      { title: "Your deliveries", status: "Delivery history and tracking are not connected." },
-      { title: "Business account", status: "Merchant onboarding is not available yet." },
-    ],
+    description:
+      "Your account is connected. You can request a quotation, but delivery booking and address saving are not available.",
+    areas: [{ title: "Business account", status: "Merchant onboarding is not available yet." }],
   },
   rider: {
     title: "Rider",
@@ -41,10 +40,17 @@ const experienceContent: Record<
   },
   agent: {
     title: "Agent",
-    description: "This account has an Agent staff membership. Operational permissions are not available here.",
+    description:
+      "This account has an Agent staff membership. Operational permissions are not available here.",
     areas: [
-      { title: "Assigned responsibilities", status: "Agent assignments and field tasks are not connected." },
-      { title: "Onboarding support", status: "Rider and owner submissions are not available for review." },
+      {
+        title: "Assigned responsibilities",
+        status: "Agent assignments and field tasks are not connected.",
+      },
+      {
+        title: "Onboarding support",
+        status: "Rider and owner submissions are not available for review.",
+      },
       { title: "Reports", status: "Operational reporting is not available." },
     ],
   },
@@ -108,10 +114,17 @@ export function WorkspaceScreen({
                 marginTop: spacing.xs,
               }}
             >
-              This workspace does not create requests, assign riders, move money, or update delivery
-              status.
+              This workspace cannot create requests, assign riders, accept payments, or change
+              delivery status.
             </Text>
           </RoutelySurface>
+
+          {experience === "customer" ? (
+            <>
+              <DeliveryRequestDraft key={profile.id} profileId={profile.id} />
+              <CustomerDeliveryHistory key={profile.id} profileId={profile.id} />
+            </>
+          ) : null}
 
           {content.areas.map((area) => (
             <RoutelySurface key={area.title}>

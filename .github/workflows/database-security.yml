@@ -185,23 +185,17 @@ jobs:
           if [ "$fail" -ne 0 ]; then exit 1; fi
           echo "All required M002 verification checks passed."
 
-      - name: Reset to the complete migration chain for M003
-        run: supabase db reset --local
+      - name: Reset to the M003 migration snapshot
+        run: supabase db reset --local --version 20261202150000
 
-      - name: Confirm every migration file was applied, in order
+      - name: Confirm the M003 migration snapshot
         run: |
           set -euo pipefail
-          exists="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select to_regclass('supabase_migrations.schema_migrations') is not null")"
-          if [ "$exists" != "t" ]; then
-            echo "::error::supabase_migrations.schema_migrations does not exist; the local stack did not record migration history"; exit 1
-          fi
-          expected="$(ls supabase/migrations/*.sql | xargs -n1 basename | sed -E 's/^([0-9]+)_.*/\1/' | sort)"
-          applied="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations order by version")"
+          expected="20261128220800 20261129090000 20261201123000 20261202150000"
+          applied="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select coalesce(string_agg(version, ' ' order by version), '') from supabase_migrations.schema_migrations")"
           echo "expected:"; echo "$expected"
           echo "applied:"; echo "$applied"
-          if [ "$expected" != "$applied" ]; then
-            echo "::error::applied migration versions differ from the files in supabase/migrations"; exit 1
-          fi
+          if [ "$expected" != "$applied" ]; then echo "::error::database is not at the M003-only migration snapshot"; exit 1; fi
 
       - name: Run M003 dispatch verification
         run: |
@@ -266,6 +260,90 @@ jobs:
             exit 1
           fi
           echo "All required M003 concurrency checks passed."
+
+      - name: Reset to the complete migration chain for quotation
+        run: supabase db reset --local
+
+      - name: Confirm every migration file was applied, in order
+        run: |
+          set -euo pipefail
+          exists="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select to_regclass('supabase_migrations.schema_migrations') is not null")"
+          if [ "$exists" != "t" ]; then
+            echo "::error::supabase_migrations.schema_migrations does not exist; the local stack did not record migration history"; exit 1
+          fi
+          expected="$(ls supabase/migrations/*.sql | xargs -n1 basename | sed -E 's/^([0-9]+)_.*/\1/' | sort)"
+          applied="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations order by version")"
+          echo "expected:"; echo "$expected"
+          echo "applied:"; echo "$applied"
+          if [ "$expected" != "$applied" ]; then
+            echo "::error::applied migration versions differ from the files in supabase/migrations"; exit 1
+          fi
+
+      - name: Run M004 quotation verification
+        run: |
+          set -euo pipefail
+          PGOPTIONS="-c routely.verify_mode=supabase" \
+            psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 \
+            -f supabase/tests/m004_quotation_verification.sql 2>&1 | tee verification-m004.log
+
+          required="m004_mode_supabase m004_objects_rls_grants m004_function_security m004_pricing_permission m004_no_seeded_pricing_fail_closed m004_admin_pricing_and_audit m004_customer_quote_fail_closed m004_quote_calculation_idempotency_ownership m004_immutable_and_atomic_audit m004_pricing_versioning_and_expiry m004_verification_complete"
+          results="$(grep -oE 'ROUTELY_CHECK\|[A-Za-z0-9_]+\|[A-Za-z]+' verification-m004.log || true)"
+          echo "check results:"; echo "$results"
+
+          fail=0
+          if grep -E 'NOTICE:  (SKIPPED|FAILED)' verification-m004.log; then
+            echo "::error::M004 verification printed a SKIPPED or FAILED notice"
+            fail=1
+          fi
+          for id in $required; do
+            n="$(printf '%s\n' "$results" | grep -cx "ROUTELY_CHECK|${id}|PASS" || true)"
+            if [ "$n" != "1" ]; then
+              echo "::error::required check '$id' has $n PASS lines (expected exactly 1)"
+              fail=1
+            fi
+          done
+          unexpected="$(printf '%s\n' "$results" | grep -Ev "^ROUTELY_CHECK\|($(printf '%s' "$required" | tr ' ' '|'))\|PASS$" || true)"
+          if [ -n "$unexpected" ]; then
+            echo "::error::M004 verification emitted unexpected or non-PASS results"
+            printf '%s\n' "$unexpected"
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required M004 quotation checks passed."
+
+      - name: Run M004 concurrent-session verification
+        run: |
+          set -euo pipefail
+          bash supabase/tests/m004_concurrency_verification.sh 2>&1 | tee verification-m004-concurrency.log
+
+          required="m004_concurrent_idempotency m004_revocation_serializes_with_quote m004_concurrency_complete"
+          results="$(grep -oE 'ROUTELY_CHECK\|[A-Za-z0-9_]+\|[A-Za-z]+' verification-m004-concurrency.log || true)"
+          echo "check results:"; echo "$results"
+
+          fail=0
+          if grep -E 'NOTICE:  (SKIPPED|FAILED)' verification-m004-concurrency.log; then
+            echo "::error::M004 concurrency verification printed a SKIPPED or FAILED notice"
+            fail=1
+          fi
+          for id in $required; do
+            n="$(printf '%s\n' "$results" | grep -cx "ROUTELY_CHECK|${id}|PASS" || true)"
+            if [ "$n" != "1" ]; then
+              echo "::error::required check '$id' has $n PASS lines (expected exactly 1)"
+              fail=1
+            fi
+          done
+          unexpected="$(printf '%s\n' "$results" | grep -Ev "^ROUTELY_CHECK\|($(printf '%s' "$required" | tr ' ' '|'))\|PASS$" || true)"
+          if [ -n "$unexpected" ]; then
+            echo "::error::M004 concurrency verification emitted unexpected or non-PASS results"
+            printf '%s\n' "$unexpected"
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required M004 concurrency checks passed."
 
       - name: Stop and remove the local stack
         if: always()

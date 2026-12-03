@@ -28,3 +28,43 @@ export interface RoutelyAccountSnapshot {
   profile: RoutelyAccountProfile;
   access: RoutelyAccountAccess;
 }
+
+export interface RoutelyDeliverySummary {
+  delivery_id: string;
+  status: string;
+  is_terminal: boolean;
+  created_at: string;
+}
+
+export type RoutelyDeliveryEventType =
+  "delivery_created" | "status_changed" | "custody_transferred";
+
+export interface RoutelyDeliveryEvent {
+  event_id: string;
+  sequence_no: number;
+  event_type: RoutelyDeliveryEventType;
+  from_status: string | null;
+  to_status: string | null;
+  server_recorded_at: string;
+}
+
+export type RoutelyQuotationUnavailableReason =
+  "pricing_not_configured" | "distance_source_unavailable";
+
+export interface RoutelyQuotation {
+  status: "quoted";
+  quotation_id: string;
+  pricing_rule_version: number;
+  currency_code: "NGN";
+  base_fee_minor: string;
+  per_kilometer_fee_minor: string;
+  distance_meters: string;
+  distance_fee_minor: string;
+  total_fee_minor: string;
+  issued_at: string;
+  expires_at: string;
+  validity: "valid" | "expired" | "superseded";
+}
+
+export type RoutelyQuotationResult =
+  RoutelyQuotation | { status: "unavailable"; reason: RoutelyQuotationUnavailableReason };

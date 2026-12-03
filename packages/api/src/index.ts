@@ -1,13 +1,50 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { M002_ACCOUNT_RPC } from "@routely/database";
-import type { RoutelyAccountAccess, RoutelyAccountSnapshot } from "@routely/types";
-import { parseAccountAccess, parseAccountProfile } from "@routely/validation";
+import { M002_ACCOUNT_RPC, M003_DISPATCH_RPC, M004_QUOTATION_RPC } from "@routely/database";
+import type {
+  RoutelyAccountAccess,
+  RoutelyAccountSnapshot,
+  RoutelyDeliveryEvent,
+  RoutelyDeliverySummary,
+  RoutelyQuotation,
+  RoutelyQuotationResult,
+} from "@routely/types";
+import {
+  parseAccountAccess,
+  parseAccountProfile,
+  parseMyDeliveries,
+  parseMyDeliveryEvents,
+  parseQuotationResult,
+} from "@routely/validation";
 
 export type {
   RoutelyAccountAccess,
   RoutelyAccountProfile,
   RoutelyAccountSnapshot,
+  RoutelyDeliveryEvent,
+  RoutelyDeliverySummary,
+  RoutelyQuotation,
+  RoutelyQuotationResult,
 } from "@routely/types";
+
+export class DeliveryApiError extends Error {
+  constructor(
+    readonly kind: "session_changed" | "unavailable" | "invalid_response",
+    message: string,
+  ) {
+    super(message);
+    this.name = "DeliveryApiError";
+  }
+}
+
+export class QuotationApiError extends Error {
+  constructor(
+    readonly kind: "session_changed" | "invalid_input" | "unavailable" | "invalid_response",
+    message: string,
+  ) {
+    super(message);
+    this.name = "QuotationApiError";
+  }
+}
 
 export class AccountApiError extends Error {
   constructor(
@@ -33,6 +70,237 @@ export type RequestableExperience = "rider" | "owner";
 export type RoleMembershipRequestStatus = "approved" | "pending";
 
 const UNVERIFIED_PHONE_SQLSTATE = "PZ001";
+const DELIVERY_SESSION_ERROR =
+  "Your account changed while delivery data was loading. Refresh and try again.";
+const DELIVERY_UNAVAILABLE_ERROR =
+  "Delivery data could not be loaded. Check your connection and try again.";
+const DELIVERY_INVALID_RESPONSE_ERROR = "Delivery data could not be verified and is unavailable.";
+const QUOTATION_SESSION_ERROR =
+  "Your account changed while the quotation was being requested. Refresh and try again.";
+const QUOTATION_UNAVAILABLE_ERROR =
+  "A quotation could not be requested. Check your connection and try again.";
+const QUOTATION_INVALID_RESPONSE_ERROR = "The quotation could not be verified and is unavailable.";
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export interface QuotationRequestInput {
+  pickupAddress: string;
+  destinationAddress: string;
+  parcelDescription: string;
+}
+
+export function createQuotationIdempotencyKey(): string {
+  return `quote-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
+}
+
+export async function requestMyQuotation(
+  client: SupabaseClient,
+  expectedProfileId: string,
+  idempotencyKey: string,
+  input: QuotationRequestInput,
+): Promise<RoutelyQuotationResult> {
+  if (
+    typeof expectedProfileId !== "string" ||
+    !UUID_PATTERN.test(expectedProfileId) ||
+    typeof idempotencyKey !== "string" ||
+    idempotencyKey.trim().length === 0 ||
+    idempotencyKey.length > 128 ||
+    !isValidQuotationInput(input)
+  ) {
+    throw new QuotationApiError(
+      "invalid_input",
+      "Enter a pickup, destination, and parcel description before requesting a quotation.",
+    );
+  }
+
+  const session = await requireQuotationSession(client, expectedProfileId);
+  const data = await callQuotationRpc(client, M004_QUOTATION_RPC.requestMyQuotation, {
+    p_idempotency_key: idempotencyKey,
+    p_pickup_address: input.pickupAddress,
+    p_destination_address: input.destinationAddress,
+    p_parcel_description: input.parcelDescription,
+  });
+  await assertQuotationSessionUnchanged(client, expectedProfileId, session.access_token);
+
+  const parsed = parseQuotationResult(data);
+  if (!parsed.success) {
+    throw new QuotationApiError("invalid_response", QUOTATION_INVALID_RESPONSE_ERROR);
+  }
+  return parsed.value;
+}
+
+export async function loadMyQuotation(
+  client: SupabaseClient,
+  expectedProfileId: string,
+  quotationId: string,
+): Promise<RoutelyQuotation> {
+  if (!UUID_PATTERN.test(expectedProfileId) || !UUID_PATTERN.test(quotationId)) {
+    throw new QuotationApiError("invalid_input", QUOTATION_INVALID_RESPONSE_ERROR);
+  }
+
+  const session = await requireQuotationSession(client, expectedProfileId);
+  const data = await callQuotationRpc(client, M004_QUOTATION_RPC.myQuotation, {
+    p_quotation_id: quotationId,
+  });
+  await assertQuotationSessionUnchanged(client, expectedProfileId, session.access_token);
+
+  const parsed = parseQuotationResult(data);
+  if (!parsed.success || parsed.value.status !== "quoted") {
+    throw new QuotationApiError("invalid_response", QUOTATION_INVALID_RESPONSE_ERROR);
+  }
+  return parsed.value;
+}
+
+function isValidQuotationInput(input: QuotationRequestInput): boolean {
+  if (typeof input !== "object" || input === null) return false;
+  return (
+    typeof input.pickupAddress === "string" &&
+    input.pickupAddress.trim().length > 0 &&
+    input.pickupAddress.trim().length <= 1000 &&
+    typeof input.destinationAddress === "string" &&
+    input.destinationAddress.trim().length > 0 &&
+    input.destinationAddress.trim().length <= 1000 &&
+    typeof input.parcelDescription === "string" &&
+    input.parcelDescription.trim().length > 0 &&
+    input.parcelDescription.trim().length <= 500
+  );
+}
+
+async function callQuotationRpc(
+  client: SupabaseClient,
+  functionName: string,
+  args: Record<string, unknown>,
+): Promise<unknown> {
+  try {
+    const response = await client.rpc(functionName, args);
+    if (response.error) {
+      throw new QuotationApiError("unavailable", QUOTATION_UNAVAILABLE_ERROR);
+    }
+    return response.data;
+  } catch (error) {
+    if (error instanceof QuotationApiError) throw error;
+    throw new QuotationApiError("unavailable", QUOTATION_UNAVAILABLE_ERROR);
+  }
+}
+
+async function requireQuotationSession(
+  client: SupabaseClient,
+  expectedProfileId: string,
+): Promise<{ access_token: string }> {
+  let result;
+  try {
+    result = await client.auth.getSession();
+  } catch {
+    throw new QuotationApiError("unavailable", QUOTATION_UNAVAILABLE_ERROR);
+  }
+
+  const session = result.data.session;
+  if (result.error) {
+    throw new QuotationApiError("unavailable", QUOTATION_UNAVAILABLE_ERROR);
+  }
+  if (!session || session.user.id !== expectedProfileId) {
+    throw new QuotationApiError("session_changed", QUOTATION_SESSION_ERROR);
+  }
+  return { access_token: session.access_token };
+}
+
+async function assertQuotationSessionUnchanged(
+  client: SupabaseClient,
+  expectedProfileId: string,
+  accessToken: string,
+): Promise<void> {
+  const session = await requireQuotationSession(client, expectedProfileId);
+  if (session.access_token !== accessToken) {
+    throw new QuotationApiError("session_changed", QUOTATION_SESSION_ERROR);
+  }
+}
+
+export async function loadMyDeliveries(
+  client: SupabaseClient,
+  expectedProfileId: string,
+): Promise<RoutelyDeliverySummary[]> {
+  const session = await requireDeliverySession(client, expectedProfileId);
+  const data = await callDeliveryRpc(client, M003_DISPATCH_RPC.myDeliveries);
+  await assertDeliverySessionUnchanged(client, expectedProfileId, session.access_token);
+
+  const parsed = parseMyDeliveries(data);
+  if (!parsed.success) {
+    throw new DeliveryApiError("invalid_response", DELIVERY_INVALID_RESPONSE_ERROR);
+  }
+  return parsed.value;
+}
+
+export async function loadMyDeliveryEvents(
+  client: SupabaseClient,
+  expectedProfileId: string,
+  deliveryId: string,
+): Promise<RoutelyDeliveryEvent[]> {
+  if (!UUID_PATTERN.test(deliveryId)) {
+    throw new DeliveryApiError("invalid_response", DELIVERY_INVALID_RESPONSE_ERROR);
+  }
+
+  const session = await requireDeliverySession(client, expectedProfileId);
+  const data = await callDeliveryRpc(client, M003_DISPATCH_RPC.myDeliveryEvents, {
+    p_delivery_id: deliveryId,
+  });
+  await assertDeliverySessionUnchanged(client, expectedProfileId, session.access_token);
+
+  const parsed = parseMyDeliveryEvents(data);
+  if (!parsed.success) {
+    throw new DeliveryApiError("invalid_response", DELIVERY_INVALID_RESPONSE_ERROR);
+  }
+  return parsed.value;
+}
+
+async function callDeliveryRpc(
+  client: SupabaseClient,
+  functionName: string,
+  args?: Record<string, unknown>,
+): Promise<unknown> {
+  try {
+    const response = await client.rpc(functionName, args);
+    if (response.error) {
+      throw new DeliveryApiError("unavailable", DELIVERY_UNAVAILABLE_ERROR);
+    }
+    return response.data;
+  } catch (error) {
+    if (error instanceof DeliveryApiError) {
+      throw error;
+    }
+    throw new DeliveryApiError("unavailable", DELIVERY_UNAVAILABLE_ERROR);
+  }
+}
+
+async function requireDeliverySession(
+  client: SupabaseClient,
+  expectedProfileId: string,
+): Promise<{ access_token: string }> {
+  let result;
+  try {
+    result = await client.auth.getSession();
+  } catch {
+    throw new DeliveryApiError("unavailable", DELIVERY_UNAVAILABLE_ERROR);
+  }
+
+  const session = result.data.session;
+  if (result.error) {
+    throw new DeliveryApiError("unavailable", DELIVERY_UNAVAILABLE_ERROR);
+  }
+  if (!session || session.user.id !== expectedProfileId) {
+    throw new DeliveryApiError("session_changed", DELIVERY_SESSION_ERROR);
+  }
+  return { access_token: session.access_token };
+}
+
+async function assertDeliverySessionUnchanged(
+  client: SupabaseClient,
+  expectedProfileId: string,
+  accessToken: string,
+): Promise<void> {
+  const session = await requireDeliverySession(client, expectedProfileId);
+  if (session.access_token !== accessToken) {
+    throw new DeliveryApiError("session_changed", DELIVERY_SESSION_ERROR);
+  }
+}
 
 export type WorkspaceRouteStatus =
   | "loading"

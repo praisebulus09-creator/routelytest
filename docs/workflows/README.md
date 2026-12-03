@@ -37,19 +37,19 @@ boundaries remain closed.
 | Entry       | Role welcome              | `/welcome/[role]`                                                | Implemented   | Implemented           | Shared Rider route art; other vector art                   | Browser verification                  |
 | Entry       | Introductory onboarding   | `/onboarding/[role]`                                             | Implemented   | Implemented           | Local preference storage only                              | Browser verification                  |
 | Entry       | Account access            | `/access/[role]`                                                 | Implemented   | Implemented           | Shared Entry auth; Agent provisioned by operations           | Typecheck, lint                       |
-| Entry       | Phone registration        | `/register/[role]`                                               | In progress   | OTP + pending role request | Supabase phone OTP; M002 identity/access and role-request RPC | Typecheck, lint; phone-specific SQL runtime unverified |
+| Entry       | Phone registration        | `/register/[role]`                                               | In progress   | OTP + pending role request | Supabase phone OTP; M002 identity/access and role-request RPC | Typecheck, lint; SQL passed in PostgreSQL 17.12 run 47004077497 |
 | Entry       | Account and role status   | `/account`                                                       | Implemented   | Partial               | M002 profile and access commands                              | Typecheck, lint                       |
-| Entry       | Role workspace            | `/workspace/[role]`                                              | In progress   | Non-operational       | M002 active membership; no business APIs                     | Typecheck, lint                       |
+| Entry       | Role workspace            | `/workspace/[role]`                                              | In progress   | Customer delivery history is read-only; other roles are shells | M002 active membership; M003 scoped delivery/event reads | API tests, typecheck, lint |
 | Entry       | Signup/delivery previews  | `/login/*-preview`                                               | In progress   | Development only      | No live account, booking, or tracking                         | Typecheck, lint                       |
 
 Phone OTP verification may authenticate an existing identity or begin a new one. M002’s Auth
 identity trigger creates the base Customer membership; it does not grant Rider, Owner, Agent, Admin,
 Operations, or Partner permissions. The follow-up role-request migration checks the current Auth
 phone and confirmation timestamp server-side before accepting Rider or Owner requests; client checks
-are UX only. The migration and its phone-specific SQL verification have not been run against
-PostgreSQL. That verification read and the membership insertion are not serialized against a
-concurrent Auth phone change. The registration screen does not collect profile data that has no
-existing backend contract.
+are UX only. The migration and its SQL verification passed in isolated PostgreSQL 17.12 run
+47004077497. The verification read and membership insertion are not serialized against a concurrent
+Auth phone change. Live Auth/OTP behavior remains untested. The registration screen does not collect
+profile data that has no existing backend contract.
 Password recovery remains unavailable.
 
 ## Rider phone authentication
@@ -262,6 +262,9 @@ Customer, Rider, and Motorcycle Owner workspaces require an active M002 customer
 Agent is operations-provisioned; its limited workspace shell is available only when M002 returns an
 active Agent staff membership. Admin, Operations, and Partner operational access remains closed.
 
-These are account and navigation foundations only. Business endpoints for booking, delivery,
-verification decisions, payments, dispatch, custody, tracking, support, and settlements are not
-implemented. Their workspace cards state that the services are unavailable and perform no action.
+The customer workspace reads delivery summaries and event milestones through M003's authenticated,
+customer-scoped RPCs. It sends a transient in-memory draft to the M004 quotation RPC; the RPC
+currently returns an unavailable reason because approved pricing values and a trusted distance
+source are not configured. No price is fabricated and address or parcel inputs are not persisted.
+Booking, address persistence, verification decisions, rider assignment, payments, custody actions,
+precise location, support, and settlements remain unavailable; no unavailable operation is simulated.
