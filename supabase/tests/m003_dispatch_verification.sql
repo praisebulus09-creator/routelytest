@@ -621,7 +621,7 @@ SELECT pg_temp.assert_true(
   (
     SELECT count(*) = 1
     FROM audit.audit_logs
-    WHERE resource_kind = 'dispatch.parcel_custody_transfers'
+    WHERE resource_kind = 'dispatch_parcel_custody_transfers'
       AND resource_id = (SELECT id FROM pg_temp.m003_ids WHERE key = 'transfer_b')
   )
   AND
@@ -665,12 +665,12 @@ SELECT pg_temp.assert_true(
 SELECT pg_temp.assert_true(
   (SELECT count(*) = 2
    FROM audit.audit_logs
-   WHERE resource_kind = 'dispatch.deliveries'
+   WHERE resource_kind = 'dispatch_deliveries'
      AND resource_id = (SELECT id FROM pg_temp.m003_ids WHERE key = 'delivery_a'))
   AND
   (SELECT count(*) = 2
    FROM audit.audit_logs
-   WHERE resource_kind = 'dispatch.parcel_custody_transfers'
+   WHERE resource_kind = 'dispatch_parcel_custody_transfers'
      AND resource_id = (SELECT id FROM pg_temp.m003_ids WHERE key = 'transfer_a'))
   AND NOT EXISTS (
     SELECT 1
@@ -678,11 +678,11 @@ SELECT pg_temp.assert_true(
     LEFT JOIN audit.audit_export_outbox o ON o.audit_log_id = l.id
     WHERE (
       (
-        l.resource_kind = 'dispatch.deliveries'
+        l.resource_kind = 'dispatch_deliveries'
         AND l.resource_id = (SELECT id FROM pg_temp.m003_ids WHERE key = 'delivery_a')
       )
       OR (
-        l.resource_kind = 'dispatch.parcel_custody_transfers'
+        l.resource_kind = 'dispatch_parcel_custody_transfers'
         AND l.resource_id = (SELECT id FROM pg_temp.m003_ids WHERE key = 'transfer_a')
       )
     )
@@ -839,7 +839,7 @@ BEGIN
     AND (
       SELECT count(*) = 1
       FROM audit.audit_logs
-      WHERE resource_kind = 'dispatch.parcel_custody_transfers'
+      WHERE resource_kind = 'dispatch_parcel_custody_transfers'
         AND resource_id = v_transfer_id
     ),
     'terminal-delivery rejection leaves custody, transfer and history unchanged'

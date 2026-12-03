@@ -172,7 +172,7 @@ BEGIN
     v_actor_id,
     'user',
     'dispatch.' || TG_TABLE_NAME || '.' || lower(TG_OP),
-    'dispatch.' || TG_TABLE_NAME,
+    'dispatch_' || TG_TABLE_NAME,
     v_resource_id,
     NULL,
     CASE WHEN TG_OP = 'INSERT' THEN NULL ELSE to_jsonb(OLD) END,
