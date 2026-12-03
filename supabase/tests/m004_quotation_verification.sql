@@ -845,6 +845,12 @@ BEGIN
     'new pricing supersedes but does not rewrite an issued snapshot'
   );
 
+  v_rule_version := pg_temp.call_as(
+    v_admin,
+    $$SELECT public.admin_publish_delivery_pricing_rule(
+        20000, 2001, 1, 'M004 deterministic one-second expiry test rule'
+      )::text$$
+  );
   PERFORM pg_temp.set_actor(v_customer);
   v_quote_after_expiry := (
     private.issue_quotation(
@@ -855,18 +861,12 @@ BEGIN
       1000
     ) ->> 'quotation_id'
   )::uuid;
-  v_rule_version := pg_temp.call_as(
-    v_admin,
-    $$SELECT public.admin_publish_delivery_pricing_rule(
-        20000, 2001, 1, 'M004 deterministic one-second expiry test rule'
-      )::text$$
-  );
   PERFORM pg_sleep(1.1);
   v_result := private.quotation_payload(v_quote_after_expiry, v_customer);
   PERFORM pg_temp.assert_true(
     v_rule_version = '3'
       AND v_result ->> 'validity' = 'expired',
-    'quotation expiry uses a validation-time clock and remains expired after a pricing change'
+    'quotation expires using the validity interval captured from its pricing rule'
   );
   PERFORM pg_temp.assert_true(
     (
