@@ -79,10 +79,6 @@ jobs:
         # Fresh local volume: `supabase start` applies supabase/migrations in filename order.
         run: supabase start
 
-      - name: Reset to a clean local database
-        # Explicit --local prevents linked-project or hosted database operations.
-        run: supabase db reset --local
-
       - name: Confirm the database is the local PostgreSQL 17.12 stack
         run: |
           set -euo pipefail
@@ -93,19 +89,18 @@ jobs:
             *) echo "::error::expected PostgreSQL 17.12, got $version"; exit 1 ;;
           esac
 
-      - name: Confirm every migration file was applied, in order
+      - name: Reset to the M001 migration snapshot
+        run: supabase db reset --local --version 20261128220800
+
+      - name: Confirm the M001 migration snapshot
         run: |
           set -euo pipefail
-          exists="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select to_regclass('supabase_migrations.schema_migrations') is not null")"
-          if [ "$exists" != "t" ]; then
-            echo "::error::supabase_migrations.schema_migrations does not exist; the local stack did not record migration history"; exit 1
-          fi
-          expected="$(ls supabase/migrations/*.sql | xargs -n1 basename | sed -E 's/^([0-9]+)_.*/\1/' | sort)"
-          applied="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations order by version")"
+          expected="20261128220800"
+          applied="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select coalesce(string_agg(version, ' ' order by version), '') from supabase_migrations.schema_migrations")"
           echo "expected:"; echo "$expected"
           echo "applied:"; echo "$applied"
           if [ "$expected" != "$applied" ]; then
-            echo "::error::applied migration versions differ from the files in supabase/migrations"; exit 1
+            echo "::error::database is not at the M001-only migration snapshot"; exit 1
           fi
 
       - name: Run M001 security verification (supabase mode)
@@ -143,6 +138,20 @@ jobs:
           if [ "$fail" -ne 0 ]; then exit 1; fi
           echo "All required verification checks passed."
 
+      - name: Reset to the M002 migration snapshot
+        run: supabase db reset --local --version 20261201123000
+
+      - name: Confirm the M002 migration snapshot
+        run: |
+          set -euo pipefail
+          expected="20261128220800 20261129090000 20261201123000"
+          applied="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select coalesce(string_agg(version, ' ' order by version), '') from supabase_migrations.schema_migrations")"
+          echo "expected:"; echo "$expected"
+          echo "applied:"; echo "$applied"
+          if [ "$expected" != "$applied" ]; then
+            echo "::error::database is not at the complete M002 migration snapshot"; exit 1
+          fi
+
       - name: Run M002 security verification (supabase mode)
         run: |
           set -euo pipefail
@@ -175,6 +184,24 @@ jobs:
           done <<< "$results"
           if [ "$fail" -ne 0 ]; then exit 1; fi
           echo "All required M002 verification checks passed."
+
+      - name: Reset to the complete migration chain for M003
+        run: supabase db reset --local
+
+      - name: Confirm every migration file was applied, in order
+        run: |
+          set -euo pipefail
+          exists="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select to_regclass('supabase_migrations.schema_migrations') is not null")"
+          if [ "$exists" != "t" ]; then
+            echo "::error::supabase_migrations.schema_migrations does not exist; the local stack did not record migration history"; exit 1
+          fi
+          expected="$(ls supabase/migrations/*.sql | xargs -n1 basename | sed -E 's/^([0-9]+)_.*/\1/' | sort)"
+          applied="$(psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 -Atc "select version from supabase_migrations.schema_migrations order by version")"
+          echo "expected:"; echo "$expected"
+          echo "applied:"; echo "$applied"
+          if [ "$expected" != "$applied" ]; then
+            echo "::error::applied migration versions differ from the files in supabase/migrations"; exit 1
+          fi
 
       - name: Run M003 dispatch verification
         run: |
