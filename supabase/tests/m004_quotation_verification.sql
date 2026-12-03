@@ -491,7 +491,9 @@ BEGIN
 
   v_customer := pg_temp.mk_user('customer', '+2348000000302');
   v_other_customer := pg_temp.mk_user('other_customer', '+2348000000303');
-  INSERT INTO pg_temp.m004_ctx (key, id) VALUES ('admin', v_admin);
+  INSERT INTO pg_temp.m004_ctx (key, id)
+  VALUES ('admin', v_admin)
+  ON CONFLICT (key) DO UPDATE SET id = EXCLUDED.id;
 
   PERFORM pg_temp.assert_true(
     (
