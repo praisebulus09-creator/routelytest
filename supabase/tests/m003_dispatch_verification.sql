@@ -596,7 +596,7 @@ SELECT pg_temp.assert_fails(
       UPDATE dispatch.parcel_custody_transfers
       SET status = 'completed'
       WHERE id = %L;
-      SET CONSTRAINTS parcel_custody_transfers_confirmation_check IMMEDIATE;
+      SET CONSTRAINTS dispatch.parcel_custody_transfers_confirmation_check IMMEDIATE;
     END
     $body$ $sql$,
     (SELECT id FROM pg_temp.m003_ids WHERE key = 'transfer_b')
