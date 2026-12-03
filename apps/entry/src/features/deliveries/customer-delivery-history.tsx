@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import {
+  cancelMyDelivery,
+  createDeliveryIdempotencyKey,
   DeliveryApiError,
   loadMyDeliveries,
   loadMyDeliveryEvents,
@@ -45,11 +47,21 @@ function formatTimestamp(value: string): string {
   return new Date(value).toLocaleString();
 }
 
-export function CustomerDeliveryHistory({ profileId }: { profileId: string }): ReactElement {
+export function CustomerDeliveryHistory({
+  profileId,
+  allowCancellation = true,
+}: {
+  profileId: string;
+  allowCancellation?: boolean;
+}): ReactElement {
   const [deliveryState, setDeliveryState] = useState<DeliveryState>({ status: "loading" });
   const [eventState, setEventState] = useState<EventState | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
   const eventRequestVersion = useRef(0);
+  const cancellationKeys = useRef(new Map<string, string>());
+  const [cancellationState, setCancellationState] = useState<
+    { deliveryId: string; status: "loading" } | { deliveryId: string; status: "error"; message: string } | null
+  >(null);
 
   useEffect(() => {
     let active = true;
@@ -109,6 +121,34 @@ export function CustomerDeliveryHistory({ profileId }: { profileId: string }): R
   async function retryEvents(deliveryId: string): Promise<void> {
     setEventState(null);
     await toggleEvents(deliveryId);
+  }
+
+  async function cancelDelivery(deliveryId: string): Promise<void> {
+    if (!supabase) {
+      setCancellationState({
+        deliveryId,
+        status: "error",
+        message: GENERIC_ERROR,
+      });
+      return;
+    }
+
+    const key = cancellationKeys.current.get(deliveryId) ?? createDeliveryIdempotencyKey();
+    cancellationKeys.current.set(deliveryId, key);
+    setCancellationState({ deliveryId, status: "loading" });
+
+    try {
+      await cancelMyDelivery(supabase, profileId, deliveryId, key);
+      cancellationKeys.current.delete(deliveryId);
+      setCancellationState(null);
+      setReloadVersion((version) => version + 1);
+    } catch (error) {
+      setCancellationState({
+        deliveryId,
+        status: "error",
+        message: getErrorMessage(error),
+      });
+    }
   }
 
   return (
@@ -230,6 +270,42 @@ export function CustomerDeliveryHistory({ profileId }: { profileId: string }): R
                     onPress={() => void toggleEvents(delivery.delivery_id)}
                     variant="secondary"
                   />
+
+                  {allowCancellation &&
+                  !delivery.is_terminal &&
+                  (delivery.status === "Scheduled" || delivery.status === "Searching") ? (
+                    <View style={{ gap: spacing.sm }}>
+                      <RoutelyButton
+                        label={
+                          cancellationState?.deliveryId === delivery.delivery_id &&
+                          cancellationState.status === "loading"
+                            ? "Cancelling delivery…"
+                            : "Cancel delivery"
+                        }
+                        loading={
+                          cancellationState?.deliveryId === delivery.delivery_id &&
+                          cancellationState.status === "loading"
+                        }
+                        disabled={cancellationState?.status === "loading"}
+                        onPress={() => void cancelDelivery(delivery.delivery_id)}
+                        variant="secondary"
+                      />
+                      {cancellationState?.deliveryId === delivery.delivery_id &&
+                      cancellationState.status === "error" ? (
+                        <Text
+                          accessibilityLiveRegion="polite"
+                          style={{
+                            color: designTokens.textRoles.secondary,
+                            fontFamily: getFontFamily("regular"),
+                            fontSize: typography.sizes.label,
+                            lineHeight: typography.lineHeights.supporting,
+                          }}
+                        >
+                          {cancellationState.message}
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : null}
 
                   {currentEvents?.status === "error" ? (
                     <View style={{ gap: spacing.sm }}>

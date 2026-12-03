@@ -25,6 +25,7 @@ function harness({ responses = [], error } = {}) {
   let responseIndex = 0;
   let idempotencyKeyIndex = 0;
   const calls = [];
+  const bookingCalls = [];
   const react = {
     useState(initial) {
       const slot = index++;
@@ -52,8 +53,13 @@ function harness({ responses = [], error } = {}) {
       View: "View",
     },
     "@routely/api": {
+      createDeliveryIdempotencyKey: () => `delivery-ui-test-key-${++idempotencyKeyIndex}`,
       createQuotationIdempotencyKey: () => `quote-ui-test-key-${++idempotencyKeyIndex}`,
       QuotationApiError: class QuotationApiError extends Error {},
+      requestMyDeliveryBooking: async (...args) => {
+        bookingCalls.push(args);
+        return { status: "unavailable", reason: "address_persistence_unavailable" };
+      },
       requestMyQuotation: async (...args) => {
         calls.push(args);
         if (error) throw error;
@@ -92,6 +98,7 @@ function harness({ responses = [], error } = {}) {
 
   return {
     calls,
+    bookingCalls,
     render() {
       index = 0;
       return module.exports.DeliveryRequestDraft({
@@ -150,7 +157,7 @@ test("keeps quotation unavailable until the required customer draft fields are e
   assert.equal(app.calls[0][3].pickupAddress, "Pickup address");
   assert.match(textContent(tree), /verified route-distance source is not available/);
   assert.doesNotMatch(textContent(tree), /NGN [0-9]/);
-  assert.equal(button(tree, "Request delivery — unavailable").props.disabled, true);
+  assert.equal(button(tree, "Request delivery").props.disabled, true);
 });
 
 test("retries reuse the idempotency key and keep delivery submission unavailable", async () => {
@@ -169,7 +176,7 @@ test("retries reuse the idempotency key and keep delivery submission unavailable
   assert.equal(app.calls.length, 2);
   assert.equal(app.calls[0][2], app.calls[1][2]);
   assert.match(textContent(tree), /No price was generated/);
-  assert.equal(button(tree, "Request delivery — unavailable").props.disabled, true);
+  assert.equal(button(tree, "Request delivery").props.disabled, true);
 });
 
 test("shows only a validated server quotation with an itemized NGN breakdown and expiry", async () => {
@@ -185,7 +192,23 @@ test("shows only a validated server quotation with an itemized NGN breakdown and
   assert.match(text, /Total: NGN 115\.03/);
   assert.match(text, /Pricing version 2/);
   assert.match(text, /Expires/);
-  assert.equal(button(tree, "Request delivery — unavailable").props.disabled, true);
+  assert.equal(button(tree, "Request delivery").props.disabled, false);
+});
+
+test("checks booking through the customer RPC and clearly keeps it unavailable", async () => {
+  const app = harness({ responses: [quotation] });
+  fillDraft(app.render());
+  let tree = await clickQuotation(app.render);
+
+  button(tree, "Request delivery").props.onPress();
+  await new Promise((resolve) => setImmediate(resolve));
+  tree = app.render();
+
+  assert.equal(app.bookingCalls.length, 1);
+  assert.equal(app.bookingCalls[0][1], "2f9a31d6-07f2-4c3a-a21d-0f37731cdd22");
+  assert.equal(app.bookingCalls[0][2], quotation.quotation_id);
+  assert.match(textContent(tree), /Address persistence is not approved yet/);
+  assert.match(textContent(tree), /No delivery was created/);
 });
 
 test("uses a fresh idempotency key after the server marks a quote expired or superseded", async () => {

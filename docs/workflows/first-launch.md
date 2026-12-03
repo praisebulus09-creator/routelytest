@@ -60,7 +60,7 @@ workspace packages and dashboard source files even though it builds only the Ent
   Motorcycle Owner does not grant membership. The role-request RPC now checks the authenticated
   user's current `auth.users.phone` and `phone_confirmed_at` server-side before creating either
   pending request; the client contact check is UX only. This forward migration and its SQL suite
-  have not been PostgreSQL-runtime-verified. The Auth verification check is not serialized against
+  passed in the M001–M004 PostgreSQL 17.12 workflow run 47014533268. The Auth verification check is not serialized against
   a simultaneous phone update. Only active memberships returned by M002 open those workspace
   foundations.
 - No request-specific gateway rate limit is established in the repository. Gateway-level throttling
@@ -75,8 +75,13 @@ workspace packages and dashboard source files even though it builds only the Ent
 - Dashboard preview links open local development previews only, not authorized account access.
 - Customer quotation requests use the M004 RPC and currently return an unavailable reason because
   approved pricing values and a trusted route-distance source are not configured. No price is
-  fabricated and address or parcel inputs are not persisted. Booking, delivery creation, dispatch,
-  verification decisions, payments, custody, tracking, and settlements remain unavailable.
+  fabricated and address or parcel inputs are not persisted. M005 adds a customer
+  booking-availability check that fails closed while address persistence is disabled, and supports
+  cancellation only for an owned `Scheduled`/`Searching` delivery with no assignment history or
+  custody state.
+  Riders can view assigned delivery history through M003 scoped reads; offer acceptance and delivery
+  execution remain unavailable. Payments, pickup, custody, recipient completion, returns, tracking,
+  and settlements remain gated.
 
 ## Persistence
 

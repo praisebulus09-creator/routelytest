@@ -806,8 +806,29 @@ test("Entry uses light status-bar content only for the emerald Rider demo", () =
       "../src/features/first-launch/storage": {},
       "../src/features/first-launch/splash-screen": { SplashScreen: "SplashScreen" },
       "../src/features/first-launch/demo": demo,
+      "../src/features/auth/auth-context": {
+        EntryAuthProvider: "EntryAuthProvider",
+        useEntryAuth: () => ({ state: { status: "ready" } }),
+      },
+      "../../customer/src/features/delivery-journey/delivery-preview": {
+        DeliveryPreviewProvider: "DeliveryPreviewProvider",
+      },
+      "../../rider/src/features/active-delivery/rider-delivery-demo": {
+        RiderDeliveryDemoProvider: "RiderDeliveryDemoProvider",
+      },
     },
   );
+  const findEntryStatusBar = (node) => {
+    if (node === null || typeof node !== "object") return undefined;
+    if (node.type?.name === "EntryStatusBar") return node;
+    const children = node.props?.children;
+    const childNodes = Array.isArray(children) ? children : [children];
+    for (const child of childNodes) {
+      const match = findEntryStatusBar(child);
+      if (match) return match;
+    }
+    return undefined;
+  };
   for (const [demoEnabled, route, appearance, expected] of [
     [true, "/demo/rider", "emerald", "light"],
     [true, "/demo/rider", "lime", "dark"],
@@ -819,7 +840,8 @@ test("Entry uses light status-bar content only for the emerald Rider demo", () =
     mode = appearance;
     stateIndex = 0;
     const root = RootLayout();
-    const statusBar = root.props.children[1].props.children.props.children[0];
+    const statusBar = findEntryStatusBar(root);
+    assert.ok(statusBar, "EntryStatusBar is rendered in the root layout");
     assert.equal(statusBar.type(statusBar.props).props.style, expected);
   }
 });

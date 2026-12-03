@@ -1,6 +1,6 @@
 # Database migration security CI
 
-Historical evidence: GitHub Actions run `47004077497` for commit `291a8190a52cec1dd996c19fcc3dceace1ada21c` passed the M001/M002/M003 SQL suites and M003 separate-session concurrency tests on PostgreSQL 17.12. The current uncommitted M004 migration, SQL suite, and concurrency runner are not represented by that run and have not yet executed on PostgreSQL. Repository and CI evidence do not establish whether any migration has been applied to a hosted project.
+Historical evidence: GitHub Actions run `47014533268` for commit `fac4c03960aeb09f21de48ed10bd61413aad83c2` passed the M001–M004 SQL suites, M003/M004 separate-session concurrency tests, and the complete migration chain on PostgreSQL 17.12. The current M005 migration, SQL suite, and concurrency runner have not yet executed on PostgreSQL. Repository and CI evidence do not establish whether any migration has been applied to a hosted project.
 
 ## What it does
 
@@ -15,8 +15,8 @@ Historical evidence: GitHub Actions run `47004077497` for commit `291a8190a52cec
 3. Runs `supabase start`, which creates a disposable local stack in Docker and applies
    `supabase/migrations` in filename order. The CLI bundles the PostgreSQL image
    `supabase/postgres:17.12.0.002` (read from the v3.4.0 source; `[db] major_version = 17` selects it).
-4. Checks the server reports PostgreSQL 17.12. The workflow then verifies exact applied migration versions at the
-   M001, M002, and M003 snapshots and checks all migration files against the complete chain before M004 tests.
+4. Checks the server reports PostgreSQL 17.12. The workflow verifies exact applied migration versions at the
+   M001, M002, M003, and M004 snapshots, then checks all migration files against the complete chain before M005 tests.
    (No server-address diagnostic is used: the address the server sees behind Docker port forwarding does not prove
    locality; locality comes from the fixed URL above.)
 5. Runs `supabase/tests/m001_foundation_verification.sql` with `routely.verify_mode=supabase`
@@ -33,11 +33,13 @@ Historical evidence: GitHub Actions run `47004077497` for commit `291a8190a52cec
    below.
 8. Resets to the M003-only snapshot (`20261202150000`), checks that exactly M001, M002, the verified-phone
    follow-up, and M003 are applied, then runs the M003 dispatch SQL and separate-session concurrency suites.
-9. Resets again to the complete migration chain, confirms every migration file is applied, then runs the M004
-   quotation SQL and separate-session concurrency suites. These cover RLS/grant denial, admin authorization,
-   audit atomicity, price/version/expiry checks, duplicate idempotency, and concurrent membership revocation.
-   Each runner requires exactly one PASS line per expected check and rejects unexpected results.
-10. Always stops and removes the local stack (`supabase stop --no-backup`).
+9. Resets to the M004 snapshot, confirms its exact migration versions, then runs the M004 quotation SQL and
+   separate-session concurrency suites. These cover RLS/grant denial, admin authorization, audit atomicity,
+   price/version/expiry checks, duplicate idempotency, and concurrent membership revocation.
+10. Resets to the complete M005 migration chain, confirms every migration file is applied in order, and runs
+    M005 authorization/booking/cancellation verification plus separate-session cancellation and booking
+    concurrency tests. Each runner requires exactly one PASS line per expected check and rejects unexpected results.
+11. Always stops and removes the local stack (`supabase stop --no-backup`).
 
 The verification includes a check that every function in `core`, `fleet`, `dispatch`, `finance`, `ops`,
 `audit` and `private` is not executable by PUBLIC, `anon`, `authenticated` or `service_role`. There is no
@@ -131,8 +133,7 @@ Auth integration tests remain required.
 
 ## M004 quotation verification
 
-The current M004 tests are designed to run after the full migration chain on the pinned local
-PostgreSQL 17.12 stack. The SQL suite checks owner/RLS/grants, empty-search-path SECURITY DEFINER
+The M004 tests run at the M004-only snapshot on the pinned local PostgreSQL 17.12 stack. The SQL suite checks owner/RLS/grants, empty-search-path SECURITY DEFINER
 boundaries, active administrator authorization, no seeded prices, fail-closed customer responses,
 NGN kobo rounding, HMAC idempotency, immutable snapshots, customer ownership, quote expiry and
 supersession, and transactional coupling to the M002 audit/export outbox. A test-only failing outbox
@@ -142,7 +143,19 @@ The separate-session runner must observe PostgreSQL lock waits before it reports
 concurrent keys return one quotation ID and one quote row; a concurrent customer-membership revocation
 blocks the issuance transaction and causes the stale authorization attempt to fail with SQLSTATE
 `42501`. These are required tests, not evidence that they have passed. Even a successful local CI run
-will not approve a maps vendor, create pricing configuration, test hosted Supabase, or enable booking.
+does not approve a maps vendor, create pricing configuration, test hosted Supabase, or enable booking.
+
+## M005 delivery execution verification
+
+The M005 suite runs only after the complete M001–M005 chain. It checks the authenticated-only,
+owner-owned empty-search-path booking/cancellation RPC boundaries; confirms `dispatch.manage` is
+unmapped; verifies cross-customer denial, quotation ownership/expiry/supersession, and that booking
+creates no delivery while address persistence is gated; and checks customer cancellation, event/audit
+atomicity, idempotent replay, and transition-order denial. Its separate-session runner observes actual
+lock waits while two callers replay a cancellation key and while concurrent booking checks are blocked
+on the quote row; it requires one cancellation event and no delivery creation. Assignment, dispatch,
+custody, payment, recipient verification, and revocation races remain gated and are not represented as
+passed M005 behavior. This suite is pending execution until the current M005 revision runs in CI.
 
 ## M001 transaction behaviour
 

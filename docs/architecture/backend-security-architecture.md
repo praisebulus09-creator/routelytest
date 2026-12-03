@@ -1,6 +1,6 @@
 # Routely Backend Architecture and Product Requirements
 
-**Status:** Proposed target architecture with implemented repository slices. The complete M001/M002/M003 database-security workflow, including the verified-phone follow-up and separate-session M003 concurrency tests, passed on PostgreSQL 17.12 and Supabase CLI 3.4.0 in [run 47004077497](https://github.com/praisebulus09-creator/routelytest/actions/runs/47004077497) for commit `291a8190a52cec1dd996c19fcc3dceace1ada21c`. Repository and CI evidence do not establish whether these migrations have been applied to a hosted project. Customer-scoped delivery reads exist; booking, pricing, assignment, payment, custody transitions, and delivery-approval workflows remain gated.
+**Status:** Proposed target architecture with implemented repository slices. M001–M004 and their applicable SQL/concurrency suites passed on PostgreSQL 17.12 in [run 47014533268](https://github.com/praisebulus09-creator/routelytest/actions/runs/47014533268) for commit `fac4c03960aeb09f21de48ed10bd61413aad83c2`. The current M005 migration and tests have not yet run on PostgreSQL. Repository and CI evidence do not establish whether migrations have been applied to a hosted project. M005 adds a scoped pre-assignment customer cancellation and an explicitly unavailable booking boundary; dispatch, assignment, payment, pickup, custody transitions, recipient completion, returns, and delivery-approval workflows remain gated.
 
 **Date:** 2026-12-02
 **Scope:** One mobile application at `apps/entry` for the four primary operational roles (Customer, Rider, Motorcycle Owner, Agent), with delivery-scoped Recipient and organization-authorized Business capabilities; Admin and Partner web applications; Supabase modular monolith.
@@ -28,10 +28,24 @@ Delivery, payment, approval, and settlement changes must be atomic, auditable, a
 - `apps/entry` is the central single-app experience. Separate Customer, Rider, Owner, and Agent Expo workspaces remain as legacy source/development previews; Entry does not hand users off to them. Do not treat those workspaces as separate production apps or assume their sample business actions are live.
 - The mobile and web workspaces are scaffolded, but several role experiences and delivery journeys are previews. The customer send-package flow explicitly says no booking or uploads; rider delivery state is local demo context.
 - `@routely/auth`, `@routely/api`, `@routely/database`, `@routely/types`, and `@routely/validation` contain client/session, account-contract, M002 RPC, M003 delivery-read, and validation foundations. `@routely/dispatch` does not provide an operational dispatch service. These are repository implementations, not proof of a connected production Supabase project.
-- Entry contains session restoration, authentication, account/access loading, protected workspaces, and customer-scoped M003 delivery-history reads. No product-wide offline queue, delivery mutation command, payment integration, job worker, or Realtime subscription is implemented.
-- `supabase/` contains M001, M002, the verified-phone role-request follow-up, and the M003 dispatch foundation. Their current SQL verification passed in the isolated PostgreSQL 17.12 workflow run linked above. Supabase CLI/project linking are not evidenced for a hosted project in this repository.
+- Entry contains session restoration, authentication, account/access loading, protected workspaces, M003-scoped delivery reads, and the M005 customer cancellation command. Booking creation, dispatch, payment integration, custody transitions, job workers, and Realtime subscriptions are not implemented.
+- `supabase/` contains M001–M004 and the in-progress M005 forward migration. M001–M004 verification passed in the isolated PostgreSQL 17.12 workflow run linked above; M005 has not yet been verified. Supabase CLI/project linking are not evidenced for a hosted project in this repository.
 - `.env.example` files contain placeholders. No repository evidence establishes a live project, production connection, database, backup policy, or deployment.
-- The repository includes TypeScript auth/API/UI tests and M001/M002/M003 SQL verification suites, including separate-session M003 concurrency checks. No live Auth/PostgREST, hosted-backend, load, or resilience test is evidenced.
+- The repository includes TypeScript auth/API/UI tests and M001–M004 SQL verification suites, including separate-session M003/M004 concurrency checks, all covered by the recorded PostgreSQL 17.12 run. M005 SQL and concurrency assets are present but unexecuted. No live Auth/PostgREST, hosted-backend, load, or resilience test is evidenced.
+
+M005's `public.request_my_delivery_booking` verifies caller ownership and quote validity but creates
+no delivery while address persistence remains gated. `public.cancel_my_delivery` is limited to
+caller-owned `Scheduled`/`Searching` deliveries with no assignment history or custody; it uses
+idempotency and existing M003 event/audit triggers. A new invoker trigger serializes assignment
+insertion with cancellation and refuses assignments unless the delivery is still `Searching`. A
+second invoker trigger serializes initial custody-state insertion against cancellation by locking
+the parcel's nonterminal delivery (or latest historical delivery if none is active), and rejects
+initialization after cancellation; it does not grant custody writes or expose a custody API. Both
+new PostgreSQL concurrency paths remain unverified until the M005
+workflow runs. The Rider workspace reuses scoped read-only delivery history. No operation permission
+is mapped, and missing Agent assignments, fleet eligibility, payment evidence, address persistence,
+guest-recipient verification, and unresolved custody policies prevent a genuine customer-to-rider
+journey.
 
 These are observations about checked-in code. They do not prove that no one has a separate Supabase project or untracked local configuration.
 
@@ -1196,4 +1210,4 @@ This register is the repository implementation-status ledger, not a production-r
 
 ## 17. Approval gate
 
-This is a proposed architecture based on the repository and stated product direction. M001, M002, the verified-phone follow-up, and the M003 dispatch foundation exist in the repository; their SQL workflow passed isolated PostgreSQL 17.12 CI. M004 quotation code is present in the current worktree but has not yet passed PostgreSQL 17.12 execution. No hosted Supabase change or route-provider approval is evidenced. Later business schemas and workflows remain proposed or gated unless expressly marked otherwise.
+This is a proposed architecture based on the repository and stated product direction. M001–M004, including the verified-phone follow-up, passed isolated PostgreSQL 17.12 CI in the run linked above. M005 migration and concurrency SQL remain unexecuted; local API/Entry and workspace checks do not prove PostgreSQL behavior. No hosted Supabase change or route-provider approval is evidenced. Later business schemas and workflows remain proposed or gated unless expressly marked otherwise.

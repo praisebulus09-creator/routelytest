@@ -39,7 +39,7 @@ boundaries remain closed.
 | Entry       | Account access            | `/access/[role]`                                                 | Implemented   | Implemented           | Shared Entry auth; Agent provisioned by operations           | Typecheck, lint                       |
 | Entry       | Phone registration        | `/register/[role]`                                               | In progress   | OTP + pending role request | Supabase phone OTP; M002 identity/access and role-request RPC | Typecheck, lint; SQL passed in PostgreSQL 17.12 run 47004077497 |
 | Entry       | Account and role status   | `/account`                                                       | Implemented   | Partial               | M002 profile and access commands                              | Typecheck, lint                       |
-| Entry       | Role workspace            | `/workspace/[role]`                                              | In progress   | Customer delivery history is read-only; other roles are shells | M002 active membership; M003 scoped delivery/event reads | API tests, typecheck, lint |
+| Entry       | Role workspace            | `/workspace/[role]`                                              | In progress   | Customer history/cancellation and Rider assigned history; operations remain gated | M002 membership; M003 scoped reads; M005 booking/cancellation RPCs | API/UI tests; M005 PostgreSQL CI pending |
 | Entry       | Signup/delivery previews  | `/login/*-preview`                                               | In progress   | Development only      | No live account, booking, or tracking                         | Typecheck, lint                       |
 
 Phone OTP verification may authenticate an existing identity or begin a new one. M002’s Auth
@@ -266,5 +266,11 @@ The customer workspace reads delivery summaries and event milestones through M00
 customer-scoped RPCs. It sends a transient in-memory draft to the M004 quotation RPC; the RPC
 currently returns an unavailable reason because approved pricing values and a trusted distance
 source are not configured. No price is fabricated and address or parcel inputs are not persisted.
-Booking, address persistence, verification decisions, rider assignment, payments, custody actions,
-precise location, support, and settlements remain unavailable; no unavailable operation is simulated.
+M005's booking-availability RPC checks quotation ownership and validity but returns
+`address_persistence_unavailable` without creating a delivery. Customers can cancel only their own
+`Scheduled` or `Searching` requests with no assignment history or custody state, with an idempotent
+and audited status transition. A database guard serializes assignment insertion with cancellation
+and rejects assignments unless the delivery is still `Searching`. Riders see only authorized
+assigned-delivery history. Dispatch offers, rider
+eligibility/assignment, payments, pickup, custody, completion, returns, precise location, support,
+and settlements remain unavailable.

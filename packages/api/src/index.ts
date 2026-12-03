@@ -1,8 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { M002_ACCOUNT_RPC, M003_DISPATCH_RPC, M004_QUOTATION_RPC } from "@routely/database";
+import {
+  M002_ACCOUNT_RPC,
+  M003_DISPATCH_RPC,
+  M004_QUOTATION_RPC,
+  M005_DELIVERY_RPC,
+} from "@routely/database";
 import type {
   RoutelyAccountAccess,
   RoutelyAccountSnapshot,
+  RoutelyDeliveryBookingResult,
+  RoutelyDeliveryCancellationResult,
   RoutelyDeliveryEvent,
   RoutelyDeliverySummary,
   RoutelyQuotation,
@@ -11,6 +18,8 @@ import type {
 import {
   parseAccountAccess,
   parseAccountProfile,
+  parseDeliveryBookingResult,
+  parseDeliveryCancellationResult,
   parseMyDeliveries,
   parseMyDeliveryEvents,
   parseQuotationResult,
@@ -20,6 +29,8 @@ export type {
   RoutelyAccountAccess,
   RoutelyAccountProfile,
   RoutelyAccountSnapshot,
+  RoutelyDeliveryBookingResult,
+  RoutelyDeliveryCancellationResult,
   RoutelyDeliveryEvent,
   RoutelyDeliverySummary,
   RoutelyQuotation,
@@ -28,7 +39,7 @@ export type {
 
 export class DeliveryApiError extends Error {
   constructor(
-    readonly kind: "session_changed" | "unavailable" | "invalid_response",
+    readonly kind: "session_changed" | "invalid_input" | "unavailable" | "invalid_response",
     message: string,
   ) {
     super(message);
@@ -75,6 +86,14 @@ const DELIVERY_SESSION_ERROR =
 const DELIVERY_UNAVAILABLE_ERROR =
   "Delivery data could not be loaded. Check your connection and try again.";
 const DELIVERY_INVALID_RESPONSE_ERROR = "Delivery data could not be verified and is unavailable.";
+const DELIVERY_BOOKING_UNAVAILABLE_ERROR =
+  "Delivery booking could not be checked. No delivery was created; try again.";
+const DELIVERY_BOOKING_INVALID_RESPONSE_ERROR =
+  "Delivery booking availability could not be verified and is unavailable.";
+const DELIVERY_CANCELLATION_UNAVAILABLE_ERROR =
+  "Cancellation could not be confirmed. Refresh delivery history and try again.";
+const DELIVERY_CANCELLATION_INVALID_RESPONSE_ERROR =
+  "Cancellation could not be verified and is unavailable.";
 const QUOTATION_SESSION_ERROR =
   "Your account changed while the quotation was being requested. Refresh and try again.";
 const QUOTATION_UNAVAILABLE_ERROR =
@@ -251,22 +270,104 @@ export async function loadMyDeliveryEvents(
   return parsed.value;
 }
 
+export function createDeliveryIdempotencyKey(): string {
+  return `delivery-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
+}
+
+export async function requestMyDeliveryBooking(
+  client: SupabaseClient,
+  expectedProfileId: string,
+  quotationId: string,
+  idempotencyKey: string,
+): Promise<RoutelyDeliveryBookingResult> {
+  if (
+    !UUID_PATTERN.test(expectedProfileId) ||
+    !UUID_PATTERN.test(quotationId) ||
+    typeof idempotencyKey !== "string" ||
+    idempotencyKey.trim().length === 0 ||
+    idempotencyKey.length > 128
+  ) {
+    throw new DeliveryApiError(
+      "invalid_input",
+      "A valid quotation and retry key are required before requesting a delivery.",
+    );
+  }
+
+  const session = await requireDeliverySession(client, expectedProfileId);
+  const data = await callDeliveryRpc(
+    client,
+    M005_DELIVERY_RPC.requestMyBooking,
+    {
+      p_quotation_id: quotationId,
+      p_idempotency_key: idempotencyKey,
+    },
+    DELIVERY_BOOKING_UNAVAILABLE_ERROR,
+  );
+  await assertDeliverySessionUnchanged(client, expectedProfileId, session.access_token);
+
+  const parsed = parseDeliveryBookingResult(data);
+  if (!parsed.success) {
+    throw new DeliveryApiError("invalid_response", DELIVERY_BOOKING_INVALID_RESPONSE_ERROR);
+  }
+  return parsed.value;
+}
+
+export async function cancelMyDelivery(
+  client: SupabaseClient,
+  expectedProfileId: string,
+  deliveryId: string,
+  idempotencyKey: string,
+): Promise<RoutelyDeliveryCancellationResult> {
+  if (
+    !UUID_PATTERN.test(expectedProfileId) ||
+    !UUID_PATTERN.test(deliveryId) ||
+    typeof idempotencyKey !== "string" ||
+    idempotencyKey.trim().length === 0 ||
+    idempotencyKey.length > 128
+  ) {
+    throw new DeliveryApiError(
+      "invalid_input",
+      "A valid delivery and retry key are required before cancellation.",
+    );
+  }
+
+  const canonicalDeliveryId = deliveryId.toLowerCase();
+  const session = await requireDeliverySession(client, expectedProfileId);
+  const data = await callDeliveryRpc(
+    client,
+    M005_DELIVERY_RPC.cancelMyDelivery,
+    {
+      p_delivery_id: canonicalDeliveryId,
+      p_idempotency_key: idempotencyKey,
+    },
+    DELIVERY_CANCELLATION_UNAVAILABLE_ERROR,
+  );
+  await assertDeliverySessionUnchanged(client, expectedProfileId, session.access_token);
+
+  const parsed = parseDeliveryCancellationResult(data);
+  if (!parsed.success || parsed.value.delivery_id.toLowerCase() !== canonicalDeliveryId) {
+    throw new DeliveryApiError("invalid_response", DELIVERY_CANCELLATION_INVALID_RESPONSE_ERROR);
+  }
+  return parsed.value;
+}
+
 async function callDeliveryRpc(
   client: SupabaseClient,
   functionName: string,
   args?: Record<string, unknown>,
+  unavailableMessage = DELIVERY_UNAVAILABLE_ERROR,
 ): Promise<unknown> {
   try {
     const response = await client.rpc(functionName, args);
     if (response.error) {
-      throw new DeliveryApiError("unavailable", DELIVERY_UNAVAILABLE_ERROR);
+      throw new DeliveryApiError("unavailable", unavailableMessage);
     }
     return response.data;
   } catch (error) {
     if (error instanceof DeliveryApiError) {
       throw error;
     }
-    throw new DeliveryApiError("unavailable", DELIVERY_UNAVAILABLE_ERROR);
+    throw new DeliveryApiError("unavailable", unavailableMessage);
   }
 }
 

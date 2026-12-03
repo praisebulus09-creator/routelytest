@@ -13,3 +13,8 @@ export const M004_QUOTATION_RPC = {
   requestMyQuotation: "request_my_quotation",
   myQuotation: "get_my_quotation",
 } as const;
+
+export const M005_DELIVERY_RPC = {
+  requestMyBooking: "request_my_delivery_booking",
+  cancelMyDelivery: "cancel_my_delivery",
+} as const;

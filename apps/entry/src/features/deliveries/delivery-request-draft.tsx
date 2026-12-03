@@ -1,7 +1,9 @@
 import { useRef, useState, type ReactElement } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import {
+  createDeliveryIdempotencyKey,
   createQuotationIdempotencyKey,
+  requestMyDeliveryBooking,
   QuotationApiError,
   requestMyQuotation,
   type RoutelyQuotation,
@@ -18,6 +20,12 @@ type QuotationState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "result"; result: RoutelyQuotationResult };
+
+type BookingState =
+  | { status: "idle" }
+  | { status: "loading" }
+  | { status: "unavailable"; reason: string }
+  | { status: "error"; message: string };
 
 const genericError = "A quotation could not be requested. Please try again.";
 
@@ -75,13 +83,25 @@ function getValidityMessage(quotation: RoutelyQuotation): string | null {
   return null;
 }
 
+function getBookingUnavailableMessage(reason: string): string {
+  if (reason === "quotation_expired") {
+    return "This quotation expired before booking could be checked. Request a new quotation.";
+  }
+  if (reason === "quotation_superseded") {
+    return "This quotation was superseded. Request a new quotation before continuing.";
+  }
+  return "Address persistence is not approved yet. No delivery was created; your address and parcel details remain only in this draft.";
+}
+
 export function DeliveryRequestDraft({ profileId }: { profileId: string }): ReactElement {
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
   const [parcelDescription, setParcelDescription] = useState("");
   const [touched, setTouched] = useState({ pickup: false, destination: false, parcel: false });
   const [quotationState, setQuotationState] = useState<QuotationState>({ status: "idle" });
+  const [bookingState, setBookingState] = useState<BookingState>({ status: "idle" });
   const idempotencyKey = useRef<string | null>(null);
+  const bookingIdempotencyKey = useRef<string | null>(null);
   const requestVersion = useRef(0);
   const inputValid = isQuoteInputValid(pickup, destination, parcelDescription);
   const loading = quotationState.status === "loading";
@@ -93,8 +113,10 @@ export function DeliveryRequestDraft({ profileId }: { profileId: string }): Reac
   ): void {
     setValue(value);
     idempotencyKey.current = null;
+    bookingIdempotencyKey.current = null;
     requestVersion.current += 1;
     setQuotationState({ status: "idle" });
+    setBookingState({ status: "idle" });
     setTouched((current) => ({ ...current, [field]: true }));
   }
 
@@ -114,6 +136,7 @@ export function DeliveryRequestDraft({ profileId }: { profileId: string }): Reac
     const currentRequest = requestVersion.current + 1;
     requestVersion.current = currentRequest;
     setQuotationState({ status: "loading" });
+    setBookingState({ status: "idle" });
 
     try {
       const result = await requestMyQuotation(supabase, profileId, key, {
@@ -132,6 +155,45 @@ export function DeliveryRequestDraft({ profileId }: { profileId: string }): Reac
       setQuotationState({
         status: "error",
         message: error instanceof QuotationApiError ? error.message : genericError,
+      });
+    }
+  }
+
+  async function submitBooking(): Promise<void> {
+    if (
+      quotationState.status !== "result" ||
+      quotationState.result.status !== "quoted" ||
+      quotationState.result.validity !== "valid"
+    ) {
+      return;
+    }
+    if (!supabase) {
+      setBookingState({
+        status: "error",
+        message: "Delivery services are not configured. No delivery was created.",
+      });
+      return;
+    }
+
+    const key = bookingIdempotencyKey.current ?? createDeliveryIdempotencyKey();
+    bookingIdempotencyKey.current = key;
+    setBookingState({ status: "loading" });
+
+    try {
+      const result = await requestMyDeliveryBooking(
+        supabase,
+        profileId,
+        quotationState.result.quotation_id,
+        key,
+      );
+      setBookingState({ status: "unavailable", reason: result.reason });
+    } catch (error) {
+      setBookingState({
+        status: "error",
+        message:
+          error instanceof QuotationApiError || error instanceof Error
+            ? error.message
+            : genericError,
       });
     }
   }
@@ -216,8 +278,8 @@ export function DeliveryRequestDraft({ profileId }: { profileId: string }): Reac
           }}
         >
           Prices use only the server-approved base fee and verified route distance. Parcel
-          descriptions do not alter the price. Address saving, delivery booking, dispatch, rider
-          assignment, payments, custody changes, and location tracking remain unavailable.
+          descriptions do not alter the price. Address saving, dispatch, rider assignment, payments,
+          custody changes, and location tracking remain unavailable.
         </Text>
 
         {quotationState.status === "loading" ? (
@@ -316,6 +378,50 @@ export function DeliveryRequestDraft({ profileId }: { profileId: string }): Reac
           </View>
         ) : null}
 
+        {bookingState.status === "loading" ? (
+          <View style={{ alignItems: "center", flexDirection: "row", gap: spacing.sm }}>
+            <ActivityIndicator color={colors.forest} />
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{
+                color: designTokens.textRoles.secondary,
+                fontFamily: getFontFamily("regular"),
+                fontSize: typography.sizes.label,
+              }}
+            >
+              Checking whether this quotation can be booked…
+            </Text>
+          </View>
+        ) : null}
+
+        {bookingState.status === "unavailable" ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: colors.charcoal,
+              fontFamily: getFontFamily("regular"),
+              fontSize: typography.sizes.label,
+              lineHeight: typography.lineHeights.supporting,
+            }}
+          >
+            {getBookingUnavailableMessage(bookingState.reason)}
+          </Text>
+        ) : null}
+
+        {bookingState.status === "error" ? (
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{
+              color: colors.charcoal,
+              fontFamily: getFontFamily("regular"),
+              fontSize: typography.sizes.label,
+              lineHeight: typography.lineHeights.supporting,
+            }}
+          >
+            {bookingState.message}
+          </Text>
+        ) : null}
+
         <RoutelyButton
           label={loading ? "Requesting quotation…" : "Request quotation"}
           onPress={() => void submitQuotation()}
@@ -326,9 +432,16 @@ export function DeliveryRequestDraft({ profileId }: { profileId: string }): Reac
           fullWidth
         />
         <RoutelyButton
-          label="Request delivery — unavailable"
+          label={bookingState.status === "loading" ? "Checking booking…" : "Request delivery"}
+          onPress={() => void submitBooking()}
+          loading={bookingState.status === "loading"}
           variant="secondary"
-          disabled
+          disabled={
+            quotationState.status !== "result" ||
+            quotationState.result.status !== "quoted" ||
+            quotationState.result.validity !== "valid" ||
+            bookingState.status === "loading"
+          }
           disabledAppearance="neutral"
           fullWidth
         />

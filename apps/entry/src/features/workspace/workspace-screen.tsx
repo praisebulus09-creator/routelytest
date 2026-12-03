@@ -25,7 +25,10 @@ const experienceContent: Record<
     description: "Rider access is verified from your account. Operational services remain gated.",
     areas: [
       { title: "Verification", status: "Rider verification submissions are not available yet." },
-      { title: "Delivery opportunities", status: "Dispatch and assignment are not connected." },
+      {
+        title: "Delivery opportunities",
+        status: "Assigned delivery history is connected below; offers and execution remain gated.",
+      },
       { title: "Earnings", status: "Earnings, wallet, and payout services are not available." },
     ],
   },
@@ -114,8 +117,8 @@ export function WorkspaceScreen({
                 marginTop: spacing.xs,
               }}
             >
-              This workspace cannot create requests, assign riders, accept payments, or change
-              delivery status.
+              Booking, dispatch, rider assignment, payments, and delivery progress remain
+              unavailable. Customers may cancel eligible pre-assignment requests.
             </Text>
           </RoutelySurface>
 
@@ -124,6 +127,10 @@ export function WorkspaceScreen({
               <DeliveryRequestDraft key={profile.id} profileId={profile.id} />
               <CustomerDeliveryHistory key={profile.id} profileId={profile.id} />
             </>
+          ) : null}
+
+          {experience === "rider" ? (
+            <CustomerDeliveryHistory key={profile.id} profileId={profile.id} allowCancellation={false} />
           ) : null}
 
           {content.areas.map((area) => (

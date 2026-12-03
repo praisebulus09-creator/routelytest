@@ -17,8 +17,8 @@ See the [M003 migration](../../supabase/migrations/20261202150000_m003_dispatch_
 and [M003 SQL verification](../../supabase/tests/m003_dispatch_verification.sql) for the enforced
 authorization boundary.
 
-These are read-only contracts. M003 does not provide a customer booking command, address storage,
-or dispatch mutation.
+These are read-only contracts from M003. M005 adds the customer cancellation and booking-availability
+commands described below; neither grants direct table writes.
 
 ## M004 customer quotations
 
@@ -42,9 +42,36 @@ Publication and version closure are audited atomically. No Admin UI is included 
 usable for booking. Address persistence, delivery creation, dispatch, rider assignment, payments,
 custody, and location tracking remain unavailable.
 
+## M005 delivery execution boundary
+
+`public.request_my_delivery_booking(uuid,text)` accepts a quotation ID and retry key, derives the
+actor from `auth.uid()`, verifies active Customer access and quotation ownership, then checks expiry
+and supersession. A valid quotation returns the typed `address_persistence_unavailable` result:
+M005 does not create an idempotency row, parcel, delivery, or address. Expired and superseded quotes
+return their own unavailable reason; another customer's quotation is denied without exposing it.
+
+`public.cancel_my_delivery(uuid,text)` permits only the caller's `Scheduled` or `Searching` delivery
+with no assignment history or custody state. It uses a caller-scoped M001 idempotency record and
+locks the record and delivery under `READ COMMITTED`. The M003 status/event/audit triggers write the
+status transition and audit evidence in the same transaction. Replaying a matching key returns the
+original cancellation result; using that key for another delivery is rejected. M005 also serializes
+assignment insertion on the delivery row and rejects assignment to a delivery that is no longer
+`Searching`. Initial custody-state insertion locks the parcel's nonterminal delivery (or latest
+historical delivery if none is active) and rejects initialization if it has been cancelled,
+serializing the insert against cancellation without exposing a custody write API. Customer API calls
+remain bound to the current session and validate the response including the delivery ID before
+presenting success.
+
+Entry shows assigned delivery history to Riders using the existing M003 scoped read RPCs, but exposes
+no offer acceptance or delivery-state controls. `dispatch.manage` is registered as sensitive and
+non-delegable but is not mapped to any role. Operations authorization, dispatch/assignment commands,
+and Rider eligibility remain gated; adding an Admin or Operations UI does not create permission.
+Payment, pickup, handover, recipient completion, return, and location operations are not enabled.
+
 ## Shared client API
 
-`@routely/api` exports `loadMyDeliveries`, `loadMyDeliveryEvents`, `requestMyQuotation`, and
-`loadMyQuotation`, along with validated delivery and quotation types. RPC names are centralized in
-`@routely/database`; response parsers live in `@routely/validation`. Do not add a booking command
-until its server-side authorization, address-persistence, and idempotency design is reviewed.
+`@routely/api` exports `loadMyDeliveries`, `loadMyDeliveryEvents`, `requestMyQuotation`,
+`loadMyQuotation`, `requestMyDeliveryBooking`, and `cancelMyDelivery`, along with validated delivery,
+quotation, booking-availability, and cancellation types. RPC names are centralized in
+`@routely/database`; response parsers live in `@routely/validation`. Booking remains fail-closed
+until address persistence and its privacy/security requirements are approved.

@@ -68,3 +68,18 @@ export interface RoutelyQuotation {
 
 export type RoutelyQuotationResult =
   RoutelyQuotation | { status: "unavailable"; reason: RoutelyQuotationUnavailableReason };
+
+export type RoutelyDeliveryBookingUnavailableReason =
+  | "address_persistence_unavailable"
+  | "quotation_expired"
+  | "quotation_superseded";
+
+export type RoutelyDeliveryBookingResult = {
+  status: "unavailable";
+  reason: RoutelyDeliveryBookingUnavailableReason;
+};
+
+export interface RoutelyDeliveryCancellationResult {
+  status: "cancelled";
+  delivery_id: string;
+}

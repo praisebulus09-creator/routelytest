@@ -4,6 +4,8 @@ import type {
   RoutelyContactPoint,
   RoutelyDeliveryEvent,
   RoutelyDeliveryEventType,
+  RoutelyDeliveryBookingResult,
+  RoutelyDeliveryCancellationResult,
   RoutelyDeliverySummary,
   RoutelyQuotation,
   RoutelyQuotationResult,
@@ -246,6 +248,40 @@ export function parseQuotationResult(value: unknown): ParseResult<RoutelyQuotati
     validity: value.validity,
   };
   return { success: true, value: quotation };
+}
+
+export function parseDeliveryBookingResult(value: unknown): ParseResult<RoutelyDeliveryBookingResult> {
+  if (
+    !isRecord(value) ||
+    value.status !== "unavailable" ||
+    (value.reason !== "address_persistence_unavailable" &&
+      value.reason !== "quotation_expired" &&
+      value.reason !== "quotation_superseded")
+  ) {
+    return { success: false, error: "Delivery booking response has an invalid shape." };
+  }
+  return {
+    success: true,
+    value: {
+      status: "unavailable",
+      reason: value.reason,
+    },
+  };
+}
+
+export function parseDeliveryCancellationResult(
+  value: unknown,
+): ParseResult<RoutelyDeliveryCancellationResult> {
+  if (!isRecord(value) || value.status !== "cancelled" || !isUuid(value.delivery_id)) {
+    return { success: false, error: "Delivery cancellation response has an invalid shape." };
+  }
+  return {
+    success: true,
+    value: {
+      status: "cancelled",
+      delivery_id: value.delivery_id,
+    },
+  };
 }
 
 function isMinorUnitAmount(value: unknown): value is string {
