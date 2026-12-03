@@ -249,7 +249,7 @@ PGAPPNAME="$idempotency_b_app" PGOPTIONS="-c routely.verify_mode=supabase -c sta
   -f "$tmp_dir/idempotency-b.sql" >"$tmp_dir/idempotency-b.log" 2>&1 &
 idempotency_b_pid=$!
 if ! wait_for_activity "$idempotency_b_app" \
-  "state = 'active' AND wait_event_type = 'Lock' AND query LIKE 'INSERT INTO ops.idempotency_records%'" \
+  "state = 'active' AND wait_event_type = 'Lock' AND wait_event = 'transactionid' AND query LIKE 'SELECT private.issue_quotation%'" \
   "$idempotency_a_app"; then
   cat "$tmp_dir/idempotency-b.log" >&2
   exit 1
