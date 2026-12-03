@@ -269,6 +269,15 @@ BEGIN
       JOIN pg_class c ON c.oid = t.tgrelid
       JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = 'dispatch'
+        AND c.relname = ANY (ARRAY[
+          'parcels',
+          'deliveries',
+          'delivery_assignments',
+          'delivery_events',
+          'parcel_custody_state',
+          'parcel_custody_transfers',
+          'custody_transfer_confirmations'
+        ])
         AND t.tgname = c.relname || '_reject_truncate'
         AND (t.tgtype & 32) = 32
         AND t.tgenabled = 'O'
