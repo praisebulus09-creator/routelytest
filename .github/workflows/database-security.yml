@@ -79,6 +79,10 @@ jobs:
         # Fresh local volume: `supabase start` applies supabase/migrations in filename order.
         run: supabase start
 
+      - name: Reset to a clean local database
+        # Explicit --local prevents linked-project or hosted database operations.
+        run: supabase db reset --local
+
       - name: Confirm the database is the local PostgreSQL 17.12 stack
         run: |
           set -euo pipefail
@@ -171,6 +175,70 @@ jobs:
           done <<< "$results"
           if [ "$fail" -ne 0 ]; then exit 1; fi
           echo "All required M002 verification checks passed."
+
+      - name: Run M003 dispatch verification
+        run: |
+          set -euo pipefail
+          PGOPTIONS="-c routely.verify_mode=supabase" \
+            psql "$LOCAL_DB_URL" -v ON_ERROR_STOP=1 \
+            -f supabase/tests/m003_dispatch_verification.sql 2>&1 | tee verification-m003.log
+
+          required="m003_mode_supabase m003_verification_complete"
+          results="$(grep -oE 'ROUTELY_CHECK\|[A-Za-z0-9_]+\|[A-Za-z]+' verification-m003.log || true)"
+          fail=0
+          if grep -E 'NOTICE:  (SKIPPED|FAILED)' verification-m003.log; then
+            echo "::error::M003 verification printed a SKIPPED or FAILED notice"
+            fail=1
+          fi
+          for id in $required; do
+            n="$(printf '%s\n' "$results" | grep -cx "ROUTELY_CHECK|${id}|PASS" || true)"
+            if [ "$n" != "1" ]; then
+              echo "::error::required check '$id' has $n PASS lines (expected exactly 1)"
+              fail=1
+            fi
+          done
+          unexpected="$(printf '%s\n' "$results" | grep -Ev "^ROUTELY_CHECK\|($(printf '%s' "$required" | tr ' ' '|'))\|PASS$" || true)"
+          if [ -n "$unexpected" ]; then
+            echo "::error::M003 verification emitted unexpected or non-PASS results"
+            printf '%s\n' "$unexpected"
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required M003 verification checks passed."
+
+      - name: Run M003 concurrent-session verification
+        run: |
+          set -euo pipefail
+          bash supabase/tests/m003_concurrency_verification.sh 2>&1 | tee verification-m003-concurrency.log
+
+          required="m003_concurrent_journey_unique m003_concurrent_confirmation_serialized m003_concurrency_complete"
+          results="$(grep -oE 'ROUTELY_CHECK\|[A-Za-z0-9_]+\|[A-Za-z]+' verification-m003-concurrency.log || true)"
+          echo "check results:"; echo "$results"
+
+          fail=0
+          if grep -E 'NOTICE:  (SKIPPED|FAILED)' verification-m003-concurrency.log; then
+            echo "::error::M003 concurrency verification printed a SKIPPED or FAILED notice"
+            fail=1
+          fi
+          for id in $required; do
+            n="$(printf '%s\n' "$results" | grep -cx "ROUTELY_CHECK|${id}|PASS" || true)"
+            if [ "$n" != "1" ]; then
+              echo "::error::required check '$id' has $n PASS lines (expected exactly 1)"
+              fail=1
+            fi
+          done
+          unexpected="$(printf '%s\n' "$results" | grep -Ev "^ROUTELY_CHECK\|($(printf '%s' "$required" | tr ' ' '|'))\|PASS$" || true)"
+          if [ -n "$unexpected" ]; then
+            echo "::error::M003 concurrency verification emitted unexpected or non-PASS results"
+            printf '%s\n' "$unexpected"
+            fail=1
+          fi
+          if [ "$fail" -ne 0 ]; then
+            exit 1
+          fi
+          echo "All required M003 concurrency checks passed."
 
       - name: Stop and remove the local stack
         if: always()
