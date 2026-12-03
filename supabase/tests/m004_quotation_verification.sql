@@ -660,6 +660,7 @@ BEGIN
     'internal issuance rejects non-positive route distance'
   );
 
+  PERFORM pg_temp.set_actor(v_customer);
   INSERT INTO pg_temp.m004_ctx (key, id)
   SELECT 'quote_one',
          (private.issue_quotation(
